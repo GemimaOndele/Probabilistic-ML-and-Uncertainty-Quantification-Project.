@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 PINS = {'probabilistic': '9c08992faec6e8851e8bb39e1f35dde8026b34c8',
-        'evaluation': '379c7dd22e5ff59e9d9e538ab7e34bc007863707'}
+        'evaluation': 'bf0c4d4892cfd0d7e0e69ec07c8100233ab0369e'}
 
 
 def main():

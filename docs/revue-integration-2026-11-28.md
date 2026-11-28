@@ -30,3 +30,6 @@ Le contrôle de paire exige labels et sample_ids uniques et disjoints, avec mêm
 
 ## Vérifications effectuées dans cette mise à jour
 35 tests du socle d'intégration passent localement. Un essai séparé avec le véritable chargeur `load_predictions` de la révision #35 `379c7dd` reproduit le rejet de `probs_mc`, puis charge avec succès l'archive normalisée. Les probabilités et labels sont vérifiés inchangés avec NumPy. Cet essai utilise des données synthétiques et ne reproduit pas les expériences scientifiques.
+
+## Mise à jour après revue de #35
+La révision d'évaluation `bf0c4d4` corrige les points relatifs à la calibration : conforme désactivé par défaut ; activation avec une archive indépendante et des sample_ids disjoints des splits température/test ; quantile conforme exact avec seuil infini pour les très petites calibrations. Elle accepte aussi directement `probs_mc`, rejette les distributions invalides et refuse d'écraser un dossier de sortie. Les 58 tests de ce module passent localement. Les sources du contrôle combiné et de la CI de #33 sont mises à jour vers cette révision. Les constats ci-dessus concernant l'ancien chargeur et la calibration réutilisée décrivent donc la révision initiale `379c7dd`, pas ce correctif.
