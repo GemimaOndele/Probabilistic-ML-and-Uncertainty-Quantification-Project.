@@ -15,7 +15,7 @@ import math
 
 import numpy as np
 
-from ._utils import EPS, check_mc_probs, softmax, to_numpy
+from ._utils import EPS, check_mc_probs, check_probs, softmax, to_numpy
 from .metrics import nll, reliability_bins
 
 
@@ -29,12 +29,15 @@ def _scale(scores: np.ndarray, temperature: float, from_probs: bool) -> np.ndarr
 class TemperatureScaler:
     """Calibration post-hoc à un paramètre (Guo et al., 2017).
 
-    La NLL est convexe en β = 1/T ; on minimise donc par recherche dichotomique
-    (section dorée) sur log T dans ``[log t_min, log t_max]``, sans dépendance
-    à PyTorch ni SciPy.
+    Recherche par section dorée sur log T dans [log t_min, log t_max], sans
+    dépendance à PyTorch ni SciPy. La convexité de la NLL en 1/T pour des logits
+    déterministes ne doit pas être supposée pour une moyenne de passes MC.
     """
 
     def __init__(self, t_min: float = 0.05, t_max: float = 20.0, tol: float = 1e-5):
+        if not (all(math.isfinite(x) for x in (t_min, t_max, tol))
+                and 0 < t_min < t_max and tol > 0):
+            raise ValueError("positive finite temperature bounds and tolerance required")
         self.t_min, self.t_max, self.tol = t_min, t_max, tol
         self.temperature: float | None = None
         self.nll_before: float | None = None
@@ -45,7 +48,7 @@ class TemperatureScaler:
         if from_probs:
             return check_mc_probs(scores)
         z = to_numpy(scores).astype(np.float64)
-        if z.ndim != 2:
+        if z.ndim != 2 or not z.size or z.shape[-1] < 2 or not np.isfinite(z).all():
             raise ValueError(f"logits attendus de forme [N, C], reçu {z.shape}")
         return z
 
@@ -56,7 +59,7 @@ class TemperatureScaler:
         MC ``[T, N, C]`` / ``[N, C]`` (``from_probs=True``).
         """
         s = self._prepare(scores, from_probs)
-        y = to_numpy(labels).astype(np.int64).reshape(-1)
+        _, y = check_probs(_scale(s, 1.0, from_probs), labels)
 
         def loss(log_t: float) -> float:
             return nll(_scale(s, math.exp(log_t), from_probs), y)

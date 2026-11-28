@@ -81,7 +81,8 @@ def test_end_to_end_pipeline(tmp_path):
               tmp_path / "ood.npz", tmp_path / "out", plots=True)
     assert res["temperature_scaling"]["temperature"] > 1.5
     assert res["test_temperature_scaled"]["nll"] < res["test"]["nll"]
-    assert {"lac", "aps"} == set(res["conformal"])
+    assert res["conformal"] is None
+    assert "disabled" in res["conformal_status"]
     assert "mutual_information" in res["ood"]
     for f in ("mc_dropout_metrics.json", "mc_dropout_metrics.csv",
               "mc_dropout_reliability.png", "mc_dropout_reliability_ts.png"):

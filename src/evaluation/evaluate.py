@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ._utils import softmax
+from ._utils import check_mc_probs, check_probs, softmax
 from .calibration import TemperatureScaler, plot_reliability_diagram
 from .conformal import SplitConformalClassifier
 from .metrics import evaluate_mc
@@ -33,19 +33,60 @@ from .report import comparison_table, make_record, save_csv, save_json
 
 def load_predictions(path) -> dict:
     """Charge un ``.npz`` et renvoie ``{"mc_probs": [T,N,C], "labels", "logits"?}``."""
-    d = np.load(path)
-    out = {"labels": d["labels"] if "labels" in d else None}
-    if "mc_probs" in d:
-        mc = d["mc_probs"]
-        out["mc_probs"] = mc if mc.ndim == 3 else mc[None]
-    elif "probs" in d:
-        out["mc_probs"] = d["probs"][None]
-    elif "logits" in d:
-        out["logits"] = d["logits"]
-        out["mc_probs"] = softmax(d["logits"])[None]
-    else:
-        raise KeyError(f"{path} : clé 'mc_probs', 'probs' ou 'logits' attendue")
-    return out
+    with np.load(path, allow_pickle=False) as archive:
+        keys = [key for key in ("mc_probs", "probs_mc", "probs", "logits") if key in archive]
+        if len(keys) != 1:
+            raise ValueError(f"{path}: exactly one prediction representation is required")
+        key = keys[0]
+        values = archive[key]
+        if key == "logits":
+            if values.ndim != 2:
+                raise ValueError("logits must have shape [N,C]")
+            mc = softmax(values)[None]
+        elif key == "probs":
+            check_probs(values)
+            mc = values[None]
+        else:
+            mc = check_mc_probs(values)
+        mc = check_mc_probs(mc)
+        labels = archive["labels"] if "labels" in archive else None
+        if labels is not None:
+            _, labels = check_probs(mc.mean(0), labels)
+        out = {"mc_probs": mc, "labels": labels}
+        if key == "logits":
+            out["logits"] = values.copy()
+        if "sample_ids" in archive:
+            ids = archive["sample_ids"]
+            if (ids.shape != (mc.shape[1],) or ids.dtype.kind not in "US"
+                    or len(np.unique(ids)) != len(ids)):
+                raise ValueError("sample_ids must be unique strings [N]")
+            if np.any(np.char.str_len(ids.astype(str)) == 0):
+                raise ValueError("sample_ids must be nonempty")
+            out["sample_ids"] = ids.astype(str)
+        return out
+
+
+def _check_independent_splits(splits, *, require_ids=False):
+    classes = {data["mc_probs"].shape[-1] for data in splits}
+    representations = {"logits" in data for data in splits}
+    if len(classes) != 1 or len(representations) != 1:
+        raise ValueError("split class counts and representations must match")
+    if any(data["labels"] is None for data in splits):
+        raise ValueError("calibration, test and conformal splits require labels")
+    has_ids = ["sample_ids" in data for data in splits]
+    if require_ids and not all(has_ids):
+        raise ValueError("independent conformal calibration requires globally stable sample_ids on every split")
+    if any(has_ids) and not all(has_ids):
+        raise ValueError("sample_ids must be supplied on every split or none")
+    if all(has_ids):
+        seen = set()
+        for data in splits:
+            ids = set(data["sample_ids"])
+            if seen & ids:
+                raise ValueError("calibration/test/conformal sample overlap detected")
+            seen.update(ids)
+    return all(has_ids)
+
 
 
 def _fit_scaler(cal: dict) -> tuple[TemperatureScaler, bool]:
@@ -56,8 +97,11 @@ def _fit_scaler(cal: dict) -> tuple[TemperatureScaler, bool]:
 
 def run(method: str, dataset: str, seed: int, cal_path, test_path, ood_path=None,
         out_dir="results/evaluation", alpha: float = 0.1, n_bins: int = 15,
-        plots: bool = False) -> dict:
+        plots: bool = False, conformal_path=None) -> dict:
     cal, test = load_predictions(cal_path), load_predictions(test_path)
+    cp_cal = load_predictions(conformal_path) if conformal_path is not None else None
+    splits = [cal, test] + ([cp_cal] if cp_cal is not None else [])
+    identity_checked = _check_independent_splits(splits, require_ids=cp_cal is not None)
     out_dir = Path(out_dir)
     common = {"method": method, "dataset": dataset, "seed": seed}
 
@@ -75,21 +119,29 @@ def run(method: str, dataset: str, seed: int, cal_path, test_path, ood_path=None
     result = {**common, "temperature_scaling": scaler.to_dict(),
               "test": raw, "test_temperature_scaled": ts}
 
-    cal_scaled = (scaler.transform(cal["mc_probs"]) if from_probs
-                  else scaler.transform(cal["logits"]))
     test_scaled = test_scaled_mc.mean(axis=0)
-    result["conformal"] = {
-        m: SplitConformalClassifier(alpha=alpha, method=m, seed=seed)
-        .fit(cal_scaled, cal["labels"]).evaluate(test_scaled, test["labels"])
-        for m in ("lac", "aps")
-    }
+    result["sample_identity_checked"] = identity_checked
+    result["conformal"] = None
+    result["conformal_status"] = "disabled: independent --conformal-cal archive required"
+    if cp_cal is not None:
+        cp_scaled = (scaler.transform(cp_cal["mc_probs"]) if from_probs
+                     else scaler.transform(cp_cal["logits"]))
+        result["conformal"] = {
+            m: SplitConformalClassifier(alpha=alpha, method=m, seed=seed)
+            .fit(cp_scaled, cp_cal["labels"]).evaluate(test_scaled, test["labels"])
+            for m in ("lac", "aps")
+        }
+        result["conformal_status"] = "evaluated on independent calibration"
+    result["provenance_note"] = "Check class order, dataset, training independence and checkpoint against producer manifests."
 
     if ood_path is not None:
         ood = load_predictions(ood_path)
         result["ood"] = ood_detection_metrics(test["mc_probs"], ood["mc_probs"])
 
+    # Reserve a distinct directory per dataset/seed/checkpoint run.
+    # Do this only after all input checks and numerical computations succeed.
+    out_dir.mkdir(parents=True, exist_ok=False)
     if plots:
-        out_dir.mkdir(parents=True, exist_ok=True)
         plot_reliability_diagram(test["mc_probs"].mean(0), test["labels"], n_bins,
                                  title=f"{method}", path=out_dir / f"{method}_reliability.png")
         plot_reliability_diagram(test_scaled, test["labels"], n_bins, title=f"{method} + TS",
@@ -108,6 +160,7 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--cal", required=True, help="prédictions du split calibration (.npz)")
     ap.add_argument("--test", required=True, help="prédictions du split test (.npz)")
+    ap.add_argument("--conformal-cal", help="independent conformal calibration archive; sample_ids required on all splits")
     ap.add_argument("--ood", help="prédictions sur un jeu hors distribution (.npz)")
     ap.add_argument("--out", default="results/evaluation")
     ap.add_argument("--alpha", type=float, default=0.1)
@@ -115,7 +168,7 @@ def main(argv=None):
     ap.add_argument("--plots", action="store_true")
     a = ap.parse_args(argv)
     res = run(a.method, a.dataset, a.seed, a.cal, a.test, a.ood, a.out, a.alpha, a.n_bins,
-              a.plots)
+              a.plots, conformal_path=a.conformal_cal)
     print(res["table"])
 
 

@@ -59,3 +59,15 @@ save_csv([{"method": "mc_dropout", "dataset": "cifar10", "split": "test", "seed"
 - Sadinle, Lei, Wasserman (2019). *Least Ambiguous Set-Valued Classifiers*. JASA.
 - Romano, Sesia, Candès (2020). *Classification with Valid and Adaptive Coverage*. NeurIPS.
 - Angelopoulos, Bates (2021). *A Gentle Introduction to Conformal Prediction*.
+
+## Correctifs de revue et séparation des calibrations
+La calibration de température (`--cal`) ne sert plus à ajuster les seuils conformes. Sans `--conformal-cal`, la prédiction conforme est désactivée et le JSON le précise. Pour l'activer, fournir une archive indépendante avec des identifiants `sample_ids` globaux et disjoints des données température et test ; les trois archives doivent porter ces identifiants. La température est figée avant de traiter ce troisième split.
+
+```bash
+python -m src.evaluation.evaluate --method mc_dropout --dataset fashion-mnist --seed 42 --cal results/calibration-temperature.npz --test results/test.npz --conformal-cal results/calibration-conformal.npz --out results/evaluation/seed42-run01
+```
+Les archives acceptent aussi la clé historique `probs_mc` produite par Elias. Plusieurs clés de prédictions simultanées sont refusées. Les probabilités non finies, négatives ou supérieures à un sont rejetées ; les labels doivent être des vecteurs d'entiers. L'identité du checkpoint, le dataset, l'ordre des classes et l'absence de fuite depuis l'entraînement doivent encore être vérifiés dans les manifestes.
+
+Le seuil conforme utilise exactement le score de rang ceil((n+1)(1-alpha)). Si ce rang dépasse n, le seuil est infini et toutes les classes sont retenues. Cela traite notamment les calibrations trop petites pour un niveau de couverture donné. Référence : Angelopoulos & Bates, *A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification*, annexe D, https://arxiv.org/pdf/2107.07511.
+
+Chaque exécution réserve un nouveau dossier de sortie et refuse son écrasement. Une nouvelle seed ou un nouveau checkpoint doit utiliser un dossier distinct. Ces correctifs changent les seuils ou ensembles conformes antérieurs : les résultats concernés doivent être régénérés après validation du protocole commun.

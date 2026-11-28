@@ -39,6 +39,8 @@ def reliability_bins(probs, labels, n_bins: int = 15) -> dict:
     Retourne pour chaque bin : bornes, effectif, confiance moyenne et accuracy.
     Les bins vides ont une confiance et une accuracy ``nan``.
     """
+    if type(n_bins) is not int or n_bins < 1:
+        raise ValueError("n_bins must be a positive integer")
     p, y = check_probs(probs, labels)
     conf = p.max(axis=1)
     correct = (p.argmax(axis=1) == y).astype(np.float64)

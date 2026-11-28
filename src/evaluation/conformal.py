@@ -49,8 +49,11 @@ class SplitConformalClassifier:
         else:
             s = _aps_scores(p, y, self._u(len(y), rng))
         n = len(s)
-        level = min(1.0, math.ceil((n + 1) * (1 - self.alpha)) / n)
-        self.qhat = float(np.quantile(s, level, method="higher"))
+        # Exact finite-sample order statistic. If k=n+1 the threshold is
+        # infinity, not the observed maximum (Angelopoulos & Bates, App. D).
+        rank = math.ceil((n + 1) * (1 - self.alpha))
+        self.qhat = (float("inf") if rank > n
+                     else float(np.partition(s, rank - 1)[rank - 1]))
         self.n_cal = n
         return self
 
