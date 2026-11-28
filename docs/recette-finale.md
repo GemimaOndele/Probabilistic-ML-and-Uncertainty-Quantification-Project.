@@ -22,3 +22,9 @@
 - Dépôt 5 décembre, soutenance 7 décembre 2026.
 
 Le schéma de synthèse est dans [figures/architecture-fonctionnelle.svg](figures/architecture-fonctionnelle.svg). Les preuves GitHub définitives seront capturées après les fusions.
+
+## Contrôle indépendant du ZIP avant extraction
+```bash
+python scripts/verify_submission.py /chemin/PML-UQ-submission.zip --expected-commit SHA_DU_COMMIT_FINAL
+```
+Remplacer SHA_DU_COMMIT_FINAL par le SHA complet de main après intégration validée. La commande compare l'inventaire exact du ZIP avec le manifeste et recalcule chaque SHA-256. Elle refuse les entrées en double, inattendues, dangereuses et les fichiers modifiés. Elle ne certifie pas l'authenticité du manifeste, la pagination du PDF ni la validité des résultats. Ouvrir ensuite le PDF et réaliser une recette d'installation/exécution après extraction.

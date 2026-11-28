@@ -60,3 +60,34 @@ def test_exclude_external_or_sensitive_paths(repo,tmp_path,artifact):
     with pytest.raises(ValueError):
         submission.build_submission(root,'report.pdf',[artifact],tmp_path/'x.zip')
     assert not (tmp_path/'x.zip').exists()
+
+
+verify_spec=importlib.util.spec_from_file_location('verifier',Path(__file__).parents[1]/'scripts/verify_submission.py')
+verifier=importlib.util.module_from_spec(verify_spec);verify_spec.loader.exec_module(verifier)
+
+def test_verify_submission_and_wrong_commit(repo,tmp_path):
+    root,_=repo
+    target=tmp_path/'good.zip'
+    manifest=submission.build_submission(root,'report.pdf',['result.json'],target)
+    assert verifier.verify_submission(target,manifest['git_commit'])['files']==len(manifest['files'])
+    with pytest.raises(ValueError,match='commit'):
+        verifier.verify_submission(target,'0'*40)
+
+def test_verify_reject_tampered_archive(repo,tmp_path):
+    root,_=repo
+    target=tmp_path/'good.zip'; bad=tmp_path/'bad.zip'
+    submission.build_submission(root,'report.pdf',['result.json'],target)
+    with zipfile.ZipFile(target) as source, zipfile.ZipFile(bad,'w') as dest:
+        for name in source.namelist():
+            dest.writestr(name,b'tampered' if name=='result.json' else source.read(name))
+    with pytest.raises(ValueError,match='SHA-256'):
+        verifier.verify_submission(bad)
+
+def test_verify_reject_unlisted_entry(repo,tmp_path):
+    root,_=repo
+    target=tmp_path/'good.zip'
+    submission.build_submission(root,'report.pdf',['result.json'],target)
+    with zipfile.ZipFile(target,'a') as archive:
+        archive.writestr('extra.txt','unlisted')
+    with pytest.raises(ValueError,match='inventory'):
+        verifier.verify_submission(target)
