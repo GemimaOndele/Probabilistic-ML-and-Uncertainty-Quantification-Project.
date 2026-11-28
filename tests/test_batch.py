@@ -1,0 +1,70 @@
+import json
+from pathlib import Path
+import numpy as np
+import pytest
+from experiment import batch
+
+def fixture(tmp_path):
+    cfg={"schema_version":1,"dataset":"Fashion-MNIST","split_seed":42,"training_seeds":[42,43],
+         "train_pool_fractions":{"train":.8,"validation":.1,"calibration":.1},
+         "preserve_official_test":True,"mc_passes":2,"ece_bins":15,"device":"cpu"}
+    runs=[]
+    for seed in cfg["training_seeds"]:
+        for method in batch.METHODS:
+            prefix=f"{seed}-{method}"
+            meta={"dataset":cfg["dataset"],"split_seed":42,"training_seed":seed,
+                  "method":method,"class_names":["a","b"],"checkpoint_id":f"checkpoint-{seed}"}
+            m=tmp_path/f"{prefix}.json"; m.write_text(json.dumps(meta))
+            row={"metadata":m.name}
+            for split in ("calibration","test"):
+                p=tmp_path/f"{prefix}-{split}.npz"
+                probs=np.array([[.7,.3],[.2,.8]])
+                if method=="mc_dropout":
+                    np.savez(p,mc_probs=np.stack([probs,probs]),labels=[0,1],sample_ids=[split+":0",split+":1"])
+                else:
+                    np.savez(p,probs=probs,labels=[0,1],sample_ids=[split+":0",split+":1"])
+                row[split]=p.name
+            runs.append(row)
+    path=tmp_path/"manifest.json"
+    path.write_text(json.dumps({"schema_version":1,"runs":runs}))
+    return cfg,path,runs
+
+def test_complete_batch(tmp_path,monkeypatch):
+    cfg,path,runs=fixture(tmp_path)
+    def evaluate(cal,test,meta,output):
+        method=json.loads(meta.read_text())["method"]
+        v=.8 if method=="deterministic" else .9
+        return {k:{m:v for m in batch.METRICS} for k in ("test_raw","test_calibrated")}
+    monkeypatch.setattr(batch,"evaluate_archives",evaluate)
+    result=batch.run_batch(cfg,path,tmp_path/"out")
+    assert result["runs"]==4
+    assert result["summary"]["test_raw"]["accuracy"]["paired_delta_mc_minus_det"]["mean"]==pytest.approx(.1)
+    assert (tmp_path/"out/summary.json").exists()
+    with pytest.raises(FileExistsError):
+        batch.run_batch(cfg,path,tmp_path/"out")
+
+def test_incomplete_and_duplicate(tmp_path):
+    cfg,path,runs=fixture(tmp_path)
+    for invalid in (runs[:-1],runs+[runs[0]]):
+        path.write_text(json.dumps({"schema_version":1,"runs":invalid}))
+        with pytest.raises(ValueError):
+            batch.prepare(cfg,path)
+
+def test_checkpoint_mismatch(tmp_path):
+    cfg,path,runs=fixture(tmp_path)
+    m=tmp_path/runs[1]["metadata"]; meta=json.loads(m.read_text())
+    meta["checkpoint_id"]="other"; m.write_text(json.dumps(meta))
+    with pytest.raises(ValueError,match="checkpoint"):
+        batch.prepare(cfg,path)
+
+def test_wrong_ids(tmp_path):
+    cfg,path,runs=fixture(tmp_path)
+    np.savez(tmp_path/runs[1]["test"],mc_probs=np.array([[[.7,.3],[.2,.8]]]*2),
+             labels=[0,1],sample_ids=["other:0","other:1"])
+    with pytest.raises(ValueError,match="sample IDs"):
+        batch.prepare(cfg,path)
+
+def test_dataset_pending(tmp_path):
+    cfg,path,runs=fixture(tmp_path); cfg["dataset"]=None
+    with pytest.raises(ValueError,match="dataset"):
+        batch.prepare(cfg,path)

@@ -1,0 +1,24 @@
+# Recette finale et passage de relais
+
+## Ce qui peut être vérifié sans données finales
+- Configuration et branches permanentes ; tests de contrat, de compatibilité interbranches et de ZIP.
+- Démonstration synthétique ; aucun chiffre scientifique ne provient de la démo.
+- Rapport collectif, schéma d'architecture et registre de figures.
+- Évaluation groupée des archives : `python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale`.
+  Le manifeste JSON version 1 contient runs, liste d'objets {calibration, test, metadata} avec chemins relatifs au manifeste. Une paire déterministe/MC par seed configurée, même checkpoint déclaré, mêmes identifiants, labels et classes sur les mêmes splits, nombre de passes conforme. Le résumé calcule moyenne, écart-type échantillonnal et différences appariées pour Accuracy/NLL/Brier/ECE avant et après calibration. Un dossier de sortie nouveau est obligatoire. L'évaluation ne lance ni entraînement ni inférence et ne mesure pas leurs durées.
+
+## Dépendances avant recette réelle
+1. Aminata #5–11 : dataset validé, licence, splits communs et manifestes, CNN et checkpoints. Réconcilier le découpage exploratoire 50k/5k/5k avec le 80/10/10 proposé avant nouveaux calculs.
+2. Elias #12–17 : sorties par seed, IDs et labels identiques, MC T=30, figures et coût mesuré de façon homogène ; PR #34.
+3. Omar #18–23 : calibration/robustesse/OOD, métriques et figures réelles ; PR #35.
+4. Omar relit #33 ; Elias relit #35 ; Aminata et Omar relisent #34. Les protections et contrôles doivent passer sur les têtes finales. Résoudre les conflits dans les branches spécialisées ; ne pas auto-approuver.
+5. Gémima raccorde les commandes officielles de préparation/entraînement/prédiction après disponibilité des interfaces, lance la recette sur données réelles, vérifie les artefacts et le rapport, puis prépare le ZIP à partir du commit stable. Pas de dépôt officiel avant validation collective.
+
+## Critères de sortie
+- Aucune fuite entre train, validation, calibration, test ; identité des données vérifiée à partir des manifestes.
+- Résultats bruts et calibrés pour les seeds communes, incertitude, robustesse et coût avec protocole homogène.
+- CI sur dev et main, installation propre, tests complets et commandes reproductibles.
+- Rapport PDF 8–12 pages hors annexes, figures réelles et références vérifiées ; archive extraite et contrôlée.
+- Dépôt 5 décembre, soutenance 7 décembre 2026.
+
+Le schéma de synthèse est dans [figures/architecture-fonctionnelle.svg](figures/architecture-fonctionnelle.svg). Les preuves GitHub définitives seront capturées après les fusions.
