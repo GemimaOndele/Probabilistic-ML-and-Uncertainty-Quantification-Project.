@@ -1,0 +1,70 @@
+"""Executed by check_cross_branch.py inside a temporary combination of sources."""
+import json
+from pathlib import Path
+import numpy as np
+import pytest
+import torch
+from src.models.cnn import build_model
+from src.uncertainty.mc_dropout import predict_mc
+from src.evaluation.metrics import evaluate_mc
+from experiment.artifacts import validate_pair
+from experiment.evaluate import evaluate_archives
+
+
+def test_cnn_mc_to_metrics_and_calibration(tmp_path):
+    torch.set_num_threads(1)
+    torch.manual_seed(42)
+    model = build_model('fashion-mnist')
+    model.eval()
+    x = torch.randn(12, 1, 28, 28)
+    original_modes = {name: m.training for name, m in model.named_modules()}
+    batchnorm = {name: m.running_mean.clone() for name, m in model.named_modules()
+                 if isinstance(m, torch.nn.BatchNorm2d)}
+    mc = predict_mc(model, x, num_samples=3, batch_size=4)
+    assert mc.shape == (3, 12, 10)
+    assert original_modes == {name: m.training for name, m in model.named_modules()}
+    for name, m in model.named_modules():
+        if name in batchnorm:
+            torch.testing.assert_close(m.running_mean, batchnorm[name])
+    assert not np.allclose(mc[0], mc[1])
+    with torch.no_grad():
+        labels = model(x).argmax(-1).numpy()
+    for split, sl in [('cal', slice(0,6)), ('test', slice(6,12))]:
+        np.savez_compressed(tmp_path/f'{split}.npz', probs_mc=mc[:,sl], labels=labels[sl],
+                            sample_ids=np.array([f'synthetic:{i}' for i in range(12)])[sl])
+    cal, test = tmp_path/'cal.npz', tmp_path/'test.npz'
+    assert validate_pair(cal, test)['overlap'] == 0
+    meta = {'dataset':'Fashion-MNIST', 'method':'mc_dropout', 'class_names':[str(i) for i in range(10)],
+            'checkpoint_id':'synthetic-untrained-fixture', 'training_seed':42, 'split_seed':42}
+    path = tmp_path/'metadata.json'; path.write_text(json.dumps(meta))
+    output = tmp_path/'evaluation'
+    result = evaluate_archives(cal, test, path, output)
+    assert result['conformal']['enabled'] is False
+    assert result['test_raw']['accuracy'] == evaluate_mc(mc[:,6:], labels[6:])['accuracy']
+    assert result['temperature_scaling']['temperature'] > 0
+    assert json.loads((output/'metrics.json').read_text())['status'] == 'evaluated_predictions'
+    assert (output/'metrics.csv').exists() and (output/'comparison.md').exists()
+    with pytest.raises(FileExistsError):
+        evaluate_archives(cal, test, path, output)
+    np.savez_compressed(test, probs_mc=mc[:,6:], labels=labels[6:],
+                        sample_ids=np.array([f'synthetic:{i}' for i in range(6)]))
+    with pytest.raises(ValueError, match='overlap'):
+        evaluate_archives(cal, test, path, tmp_path/'bad')
+    assert not (tmp_path/'bad').exists()
+
+
+def test_temperature_depends_on_calibration_only(tmp_path):
+    cal = tmp_path/'cal.npz'; test = tmp_path/'test.npz'
+    np.savez_compressed(cal, logits=[[3.,0.],[0.,3.],[1.,0.],[0.,1.]], labels=[0,1,1,0],
+                        sample_ids=['train:1','train:2','train:3','train:4'])
+    np.savez_compressed(test, logits=[[2.,0.],[0.,2.]], labels=[0,1], sample_ids=['test:1','test:2'])
+    meta={'dataset':'Fashion-MNIST','method':'deterministic','class_names':['a','b'],
+          'checkpoint_id':'synthetic-fixture','training_seed':42,'split_seed':42}
+    metadata = tmp_path/'metadata.json'; metadata.write_text(json.dumps(meta))
+    first = evaluate_archives(cal,test,metadata,tmp_path/'first')
+    np.savez_compressed(test, logits=[[2.,0.],[0.,2.]], labels=[1,0], sample_ids=['test:1','test:2'])
+    second = evaluate_archives(cal,test,metadata,tmp_path/'second')
+    assert first['temperature_scaling'] == second['temperature_scaling']
+    assert first['test_raw']['accuracy'] == 1
+    assert second['test_raw']['accuracy'] == 0
+    assert first['test_raw']['mean_mutual_information'] is None

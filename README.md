@@ -53,3 +53,7 @@ python -m experiment.artifacts normalize results/legacy.npz results/canonical.np
 python -m experiment.artifacts check-pair results/calibration.npz results/test.npz
 ```
 La première commande relie les clés `probs_mc` et `mc_probs` sans modifier les valeurs. La seconde exige des identifiants réels et disjoints ; elle ne valide pas à elle seule le dataset, l'ordre des classes ou le checkpoint. Voir la [revue d'intégration du 28 novembre](docs/revue-integration-2026-11-28.md) pour les points à résoudre avec les PR #34 et #35.
+
+## Évaluation, test combiné et livraison
+Les commandes réelles d'évaluation des archives, le contrôle automatique des trois branches et la constitution du ZIP sont décrits dans [Exécution et vérification](docs/execution-et-verification.md). Le test combiné utilise des révisions scientifiques explicites sans fusionner les branches. La CI publie ses preuves et les versions résolues.
+Une [contribution au rapport](docs/rapport-contribution-integration.md) décrit la partie intégration ; le rapport scientifique final reste collectif.
