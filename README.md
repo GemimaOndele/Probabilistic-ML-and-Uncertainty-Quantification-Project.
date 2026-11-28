@@ -60,3 +60,12 @@ Une [contribution au rapport](docs/rapport-contribution-integration.md) décrit 
 
 ## Démonstration et soutenance
 Une [interface HTML locale](docs/demo-synthetique.html) illustre la lecture des prédictions et incertitudes sur des données explicitement synthétiques. Voir le [mode d'emploi](docs/demo-mode-emploi.md) pour ouvrir l'exemple ou charger des archives réelles et leurs images. La [préparation de ma contribution à la soutenance](docs/soutenance-contribution-gemima.md) contient le script oral, le déroulé de démonstration et une répartition de parole proposée à confirmer en équipe.
+
+## Rapport et recette finale
+[Rapport collectif](docs/rapport-technique-collectif.md) · [Schéma d'architecture](docs/figures/architecture-fonctionnelle.svg) · [Recette finale](docs/recette-finale.md).
+
+## Évaluation multi-seed appariée
+```bash
+python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale
+```
+Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les chemins `calibration`, `test`, `metadata` relatifs au manifeste. Fournir exactement une paire déterministe/MC pour chaque seed configurée. La commande refuse un dataset non validé, les checkpoints appariés différents, les différences d'identifiants/labels/ordre des classes et les nombres de passes incorrects. Elle produit les exports individuels et `summary.json` (moyennes, écarts-types échantillonnaux et différences appariées). Elle ne lance pas l'entraînement. Les fichiers sources doivent rester inchangés durant l'évaluation.

@@ -32,3 +32,9 @@ python scripts/build_submission.py --report docs/rapport-final.pdf --artifact re
 `--artifact` est répétable : inclure explicitement les résultats de chaque méthode/seed, figures et manifestes nécessaires à la reproduction. Le script ajoute le code suivi par Git, les configs et la documentation, ainsi qu'un manifeste SHA-256 et le commit. Il exclut l'historique Git, l'environnement virtuel et les fichiers cachés ; les symlinks et chemins sortant du dépôt sont refusés. Il refuse une configuration sans dataset, un dépôt modifié, un rapport sans en-tête PDF, l'absence d'artefacts et l'écrasement de la cible. L'archive obtenue est déterministe pour les mêmes fichiers et le même commit, et son intégrité ZIP est contrôlée.
 
 Cette commande ne certifie pas que le PDF fait 8–12 pages ou que les résultats sont scientifiquement validés. Ces contrôles collectifs, puis l'exécution depuis une extraction neuve, restent obligatoires avant le dépôt officiel du 5 décembre. Le canal et l'heure exacte du dépôt n'ont pas été fournis ; aucun dépôt n'est effectué automatiquement. Soutenance le 7 décembre.
+
+## Évaluation multi-seed appariée
+```bash
+python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale
+```
+Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les chemins `calibration`, `test`, `metadata` relatifs au manifeste. Fournir exactement une paire déterministe/MC pour chaque seed configurée. La commande refuse un dataset non validé, les checkpoints appariés différents, les différences d'identifiants/labels/ordre des classes et les nombres de passes incorrects. Elle produit les exports individuels et `summary.json` (moyennes, écarts-types échantillonnaux et différences appariées). Elle ne lance pas l'entraînement. Les fichiers sources doivent rester inchangés durant l'évaluation.

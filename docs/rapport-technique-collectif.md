@@ -20,6 +20,10 @@ Présenter l’architecture CNN, les couches dropout, la vraisemblance catégori
 ## 4. Architecture et reproductibilité (1 page) — Gémima
 L’organisation sépare données, modèles, incertitude, évaluation et orchestration. Les identifiants stables relient les images, labels et prédictions. Les sorties déterministes [N,K] et stochastiques [T,N,K] sont validées avant calcul des métriques. Les manifestes conservent configuration, seed, commit, identifiant du checkpoint et empreintes des fichiers. Les tests de contrat contrôlent notamment les dimensions, les probabilités et la séparation calibration/test. Les PR regroupées convergent vers dev avant validation de main. Les tests synthétiques vérifient le logiciel, non sa performance scientifique. Voir rapport-contribution-integration.md pour le texte détaillé.
 
+![Architecture fonctionnelle du projet](figures/architecture-fonctionnelle.svg)
+
+*Figure 2 — Flux de données, prédiction et évaluation ; schéma méthodologique, non résultat expérimental.*
+
 ## 5. Résultats et calibration (2 pages) — Omar, Elias, Aminata
 Tableau final à remplir exclusivement à partir des exports communs : méthode, seed, accuracy, NLL, Brier, ECE, avant/après calibration. Présenter moyenne et écart-type des seeds et différences appariées. La température est ajustée uniquement sur calibration ; pour MC, appliquer la température aux logits de chaque passe avant moyenne des probabilités.
 Résultats exploratoires Fashion-MNIST (Elias, commit 9c08992, test 10 000, seed 42) : déterministe 89,13 %, NLL 0,28969 ; MC Dropout 30 passes 88,79 %, NLL 0,30357. MI moyenne 0,1041 nat sur erreurs contre 0,0416 sur prédictions correctes. Ces chiffres ne démontrent ni amélioration de l’accuracy ni détection fiable au niveau individuel ; mesurer AUROC et recouvrement des distributions. Ne pas substituer ces valeurs aux résultats finaux.
@@ -40,7 +44,7 @@ Commandes de reproduction, versions, manifestes, résultats par seed, tests comp
 | Figure | Source attendue | Responsable | État |
 |---|---|---|---|
 | 1 Exemples et distribution des classes | EDA du dataset retenu | Aminata | À produire |
-| 2 Architecture et flux des modules | docs/architecture.md + schéma de synthèse | Gémima | À mettre en forme |
+| 2 Architecture et flux des modules | docs/figures/architecture-fonctionnelle.svg | Gémima | Schéma réalisé |
 | 3 Courbes entraînement/validation | historiques des seeds communs | Aminata | À produire |
 | 4 Incertitudes correctes/erronées | scores par image et histogrammes MI | Elias | Exemple exploratoire disponible |
 | 5 Diagrammes de fiabilité | exports calibration avant/après | Omar | À produire sur données réelles |

@@ -68,3 +68,30 @@ def test_temperature_depends_on_calibration_only(tmp_path):
     assert first['test_raw']['accuracy'] == 1
     assert second['test_raw']['accuracy'] == 0
     assert first['test_raw']['mean_mutual_information'] is None
+
+
+def test_real_batch_evaluation_on_synthetic_archives(tmp_path):
+    from experiment.batch import run_batch
+    cfg={'schema_version':1,'dataset':'Fashion-MNIST','split_seed':42,'training_seeds':[42],
+         'train_pool_fractions':{'train':.8,'validation':.1,'calibration':.1},
+         'preserve_official_test':True,'mc_passes':2,'ece_bins':15,'device':'cpu'}
+    runs=[]
+    for method in ('deterministic','mc_dropout'):
+        meta={'dataset':cfg['dataset'],'split_seed':42,'training_seed':42,'method':method,
+              'class_names':['a','b'],'checkpoint_id':'synthetic-common'}
+        path=tmp_path/(method+'.json'); path.write_text(json.dumps(meta))
+        run={'metadata':path.name}
+        p=np.array([[.9,.1],[.2,.8],[.8,.2],[.4,.6]])
+        for split in ('calibration','test'):
+            path=tmp_path/(method+'-'+split+'.npz')
+            args={'probs':p} if method=='deterministic' else {'mc_probs':np.stack([p,p])}
+            np.savez(path,**args,labels=[0,1,1,1],sample_ids=[split+':'+str(i) for i in range(4)])
+            run[split]=path.name
+        runs.append(run)
+    manifest=tmp_path/'manifest.json'; manifest.write_text(json.dumps({'schema_version':1,'runs':runs}))
+    output=tmp_path/'batch'
+    result=run_batch(cfg,manifest,output)
+    assert result['runs']==2
+    assert result['summary']['test_raw']['accuracy']['paired_delta_mc_minus_det']['mean']==0
+    assert (output/'seed-42-mc_dropout'/'metrics.json').exists()
+    assert (output/'summary.json').exists()
