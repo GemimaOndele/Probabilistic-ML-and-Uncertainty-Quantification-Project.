@@ -57,3 +57,6 @@ La première commande relie les clés `probs_mc` et `mc_probs` sans modifier les
 ## Évaluation, test combiné et livraison
 Les commandes réelles d'évaluation des archives, le contrôle automatique des trois branches et la constitution du ZIP sont décrits dans [Exécution et vérification](docs/execution-et-verification.md). Le test combiné utilise des révisions scientifiques explicites sans fusionner les branches. La CI publie ses preuves et les versions résolues.
 Une [contribution au rapport](docs/rapport-contribution-integration.md) décrit la partie intégration ; le rapport scientifique final reste collectif.
+
+## Démonstration et soutenance
+Une [interface HTML locale](docs/demo-synthetique.html) illustre la lecture des prédictions et incertitudes sur des données explicitement synthétiques. Voir le [mode d'emploi](docs/demo-mode-emploi.md) pour ouvrir l'exemple ou charger des archives réelles et leurs images. La [préparation de ma contribution à la soutenance](docs/soutenance-contribution-gemima.md) contient le script oral, le déroulé de démonstration et une répartition de parole proposée à confirmer en équipe.

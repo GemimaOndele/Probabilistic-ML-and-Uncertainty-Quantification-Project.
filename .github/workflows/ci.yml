@@ -29,6 +29,8 @@ jobs:
         run: git fetch --no-tags https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project..git 9c08992faec6e8851e8bb39e1f35dde8026b34c8 bf0c4d4892cfd0d7e0e69ec07c8100233ab0369e
       - name: Test combined modules without merging branches
         run: python scripts/check_cross_branch.py --output results/integration-check.json
+      - name: Generate the offline synthetic demonstration
+        run: python scripts/create_demo_example.py --output-dir results/demo-preview
       - run: python -m pip freeze > results/environment.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -36,3 +38,4 @@ jobs:
           path: |
             results/integration-check.json
             results/environment.txt
+            results/demo-preview/index.html
