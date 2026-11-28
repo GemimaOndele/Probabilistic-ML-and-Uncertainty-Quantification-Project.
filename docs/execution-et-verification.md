@@ -7,7 +7,7 @@ python -m pip install --no-deps -e .
 git fetch origin
 python scripts/check_cross_branch.py --output results/integration-check.json
 ```
-La commande combine dans un dossier temporaire le code d'intégration courant et les sources scientifiques aux révisions explicitement fixées dans le script : #34 `9c08992` et #35 `379c7dd`. Elle exécute leurs tests, ceux du socle et des cas de bout en bout sur données synthétiques. Elle ne fusionne aucune branche et ne télécharge aucun dataset. Une modification des sources scientifiques doit être suivie d'une mise à jour des révisions et d'un nouveau contrôle. Les conflits de README, CI, requirements et fichiers __init__ doivent toujours être résolus lors des vraies fusions ; la combinaison de test ne les masque pas dans Git.
+La commande combine dans un dossier temporaire le code d'intégration courant et les sources scientifiques aux révisions explicitement fixées dans le script : #34 `9c08992` et #35 `bf0c4d4`. Elle exécute leurs tests, ceux du socle et des cas de bout en bout sur données synthétiques. Elle ne fusionne aucune branche et ne télécharge aucun dataset. Une modification des sources scientifiques doit être suivie d'une mise à jour des révisions et d'un nouveau contrôle. Les conflits de README, CI, requirements et fichiers __init__ doivent toujours être résolus lors des vraies fusions ; la combinaison de test ne les masque pas dans Git.
 
 La CI de #33 reproduit ce contrôle et publie les sorties ainsi que `pip freeze` dans l'artefact `integration-verification`. Les tests synthétiques ne prouvent ni la qualité d'un modèle entraîné ni la reproductibilité des chiffres publiés par Elias.
 

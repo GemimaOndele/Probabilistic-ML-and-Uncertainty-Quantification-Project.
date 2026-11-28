@@ -3,6 +3,8 @@
 L'interface est un fichier HTML autonome qui fonctionne hors ligne, sans serveur ni compte. Elle permet de rechercher un identifiant ou une classe, de filtrer les erreurs et de trier par entropie, information mutuelle ou confiance. Elle affiche les trois classes les plus probables et, si elles sont fournies avec des identifiants correspondants, les images sources.
 
 ## Exemple disponible sans dataset
+Pour répéter sous Windows, télécharger l’archive de répétition, puis faire un clic droit sur le ZIP et choisir **Extraire tout**. Double-cliquer sur `demo-synthetique.html` pour ouvrir la démo hors ligne. Le deuxième fichier contient le texte de soutenance et se lit aussi directement sur GitHub. [Télécharger les deux supports](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./raw/refs/heads/feature/project-integration/docs/supports-soutenance-gemima.zip) · [Lire la fiche de soutenance](soutenance-contribution-gemima.md)
+
 Après installation du projet :
 ```bash
 python scripts/create_demo_example.py --output-dir results/demo-synthetique

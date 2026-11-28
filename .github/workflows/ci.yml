@@ -31,6 +31,18 @@ jobs:
         run: python scripts/check_cross_branch.py --output results/integration-check.json
       - name: Generate the offline synthetic demonstration
         run: python scripts/create_demo_example.py --output-dir results/demo-preview
+      - name: Check the downloadable rehearsal files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          docs = Path("docs")
+          names = ["demo-synthetique.html", "soutenance-contribution-gemima.md"]
+          with ZipFile(docs / "supports-soutenance-gemima.zip") as archive:
+              assert sorted(archive.namelist()) == sorted(names)
+              for name in names:
+                  assert archive.read(name) == (docs / name).read_bytes(), name
+          PY
       - run: python -m pip freeze > results/environment.txt
       - uses: actions/upload-artifact@v4
         with:
