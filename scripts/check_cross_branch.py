@@ -14,7 +14,38 @@ import sys
 import tempfile
 
 PINS = {'probabilistic': '9c08992faec6e8851e8bb39e1f35dde8026b34c8',
-        'evaluation': 'bf0c4d4892cfd0d7e0e69ec07c8100233ab0369e'}
+        'evaluation': 'b784024849c57137215171e78223106b69a1b9e8'}
+
+
+def is_integrated(repo, ref):
+    """An ancestor pin must be tested from the checkout, never overlaid."""
+    status = subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', ref, 'HEAD'],
+                            capture_output=True)
+    if status.returncode not in (0, 1):
+        raise RuntimeError(f'Cannot verify ancestry for {ref}: {status.stderr.decode(errors="replace")}')
+    return status.returncode == 0
+
+
+def include_sources(repo, root, ref):
+    """Overlay only a pending branch; preserve actual merged implementations."""
+    if is_integrated(repo, ref):
+        return 'integrated_checkout'
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(repo), *args])
+    for name in git('ls-tree', '-r', '--name-only', ref, 'src', 'tests').decode().splitlines():
+        target = root/name
+        data = git('show', f'{ref}:{name}')
+        if target.exists():
+            if target.read_bytes() == data:
+                continue
+            if target.name != '__init__.py':
+                raise RuntimeError(f'Unexpected overlapping implementation: {name}')
+            # Keep an actual package initializer when the pending branch only supplies an empty stub.
+            if not data.strip() and target.read_bytes().strip():
+                continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return 'pinned_overlay'
 
 
 def main():
@@ -29,13 +60,7 @@ def main():
         for folder in ('src', 'tests', 'scripts'):
             shutil.copytree(repo/folder, root/folder, ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copytree(repo/'configs', root/'configs')
-        for ref in PINS.values():
-            for name in git('ls-tree', '-r', '--name-only', ref, 'src', 'tests').splitlines():
-                target = root/name
-                if target.exists() and target.name != '__init__.py':
-                    raise RuntimeError(f'Unexpected overlapping implementation: {name}')
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(subprocess.check_output(['git', '-C', str(repo), 'show', f'{ref}:{name}']))
+        modes = {name: include_sources(repo, root, ref) for name, ref in PINS.items()}
         env = {**os.environ, 'PYTHONPATH': os.pathsep.join((str(root), str(root/'src'))),
                'OMP_NUM_THREADS':'1', 'MKL_NUM_THREADS':'1'}
         # The supplementary integration case has a nonstandard filename to avoid
@@ -44,7 +69,7 @@ def main():
         run = subprocess.run(command, cwd=root, env=env, text=True, capture_output=True)
         print(run.stdout, end=''); print(run.stderr, end='', file=sys.stderr)
         summary = {'schema_version':1, 'status':'passed' if run.returncode == 0 else 'failed',
-                   'scientific_results':False, 'source_revisions':PINS,
+                   'scientific_results':False, 'source_revisions':PINS, 'source_modes':modes,
                    'integration_base_commit':git('rev-parse', 'HEAD'),
                    'working_tree_dirty':bool(git('status', '--porcelain')),
                    'pytest_output':run.stdout, 'python':sys.version.split()[0]}

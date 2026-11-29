@@ -28,3 +28,6 @@ Le schéma de synthèse est dans [figures/architecture-fonctionnelle.svg](figure
 python scripts/verify_submission.py /chemin/PML-UQ-submission.zip --expected-commit SHA_DU_COMMIT_FINAL
 ```
 Remplacer SHA_DU_COMMIT_FINAL par le SHA complet de main après intégration validée. La commande compare l'inventaire exact du ZIP avec le manifeste et recalcule chaque SHA-256. Elle refuse les entrées en double, inattendues, dangereuses et les fichiers modifiés. Elle ne certifie pas l'authenticité du manifeste, la pagination du PDF ni la validité des résultats. Ouvrir ensuite le PDF et réaliser une recette d'installation/exécution après extraction.
+
+## Transition de la CI vers les branches intégrées
+La révision d'Omar `b784024` remplace `bf0c4d4` dans le contrôle interbranches. Après fusion par merge commit, les sources déjà intégrées sont testées depuis HEAD et non écrasées par une copie ancienne. Les nouvelles révisions non intégrées doivent toujours être identifiées et testées avant revue. En cas de conflit sur CI ou README, préserver les commandes et tests des quatre contributions.

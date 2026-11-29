@@ -7,7 +7,7 @@ python -m pip install --no-deps -e .
 git fetch origin
 python scripts/check_cross_branch.py --output results/integration-check.json
 ```
-La commande combine dans un dossier temporaire le code d'intégration courant et les sources scientifiques aux révisions explicitement fixées dans le script : #34 `9c08992` et #35 `bf0c4d4`. Elle exécute leurs tests, ceux du socle et des cas de bout en bout sur données synthétiques. Elle ne fusionne aucune branche et ne télécharge aucun dataset. Une modification des sources scientifiques doit être suivie d'une mise à jour des révisions et d'un nouveau contrôle. Les conflits de README, CI, requirements et fichiers __init__ doivent toujours être résolus lors des vraies fusions ; la combinaison de test ne les masque pas dans Git.
+La commande combine dans un dossier temporaire le code d'intégration courant et les sources scientifiques aux révisions explicitement fixées dans le script : #34 `9c08992` et #35 `b784024`. Elle exécute leurs tests, ceux du socle et des cas de bout en bout sur données synthétiques. Elle ne fusionne aucune branche et ne télécharge aucun dataset. Une modification des sources scientifiques doit être suivie d'une mise à jour des révisions et d'un nouveau contrôle. Les conflits de README, CI, requirements et fichiers __init__ doivent toujours être résolus lors des vraies fusions ; la combinaison de test ne les masque pas dans Git.
 
 La CI de #33 reproduit ce contrôle et publie les sorties ainsi que `pip freeze` dans l'artefact `integration-verification`. Les tests synthétiques ne prouvent ni la qualité d'un modèle entraîné ni la reproductibilité des chiffres publiés par Elias.
 
@@ -38,3 +38,6 @@ Cette commande ne certifie pas que le PDF fait 8–12 pages ou que les résultat
 python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale
 ```
 Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les chemins `calibration`, `test`, `metadata` relatifs au manifeste. Fournir exactement une paire déterministe/MC pour chaque seed configurée. La commande refuse un dataset non validé, les checkpoints appariés différents, les différences d'identifiants/labels/ordre des classes et les nombres de passes incorrects. Elle produit les exports individuels et `summary.json` (moyennes, écarts-types échantillonnaux et différences appariées). Elle ne lance pas l'entraînement. Les fichiers sources doivent rester inchangés durant l'évaluation.
+
+### CI après intégration progressive
+Le contrôle interbranches détecte si une révision scientifique fixée est déjà ancêtre de HEAD. Dans ce cas, il teste le code réellement intégré au checkout, y compris les corrections postérieures, sans réinjecter l'ancienne version. Pour une branche non intégrée, il utilise encore la copie temporaire de la révision fixée. Le JSON indique le mode pour chaque source (`integrated_checkout` ou `pinned_overlay`). Les chevauchements incompatibles restent bloquants. Cette protection ne remplace pas une CI sur le résultat de la vraie fusion Git, ni les tests sur données définitives.
