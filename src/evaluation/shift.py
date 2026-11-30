@@ -14,7 +14,7 @@ from typing import Callable
 
 import numpy as np
 
-from ._utils import check_mc_probs, to_numpy
+from ._utils import check_labels, check_mc_probs, to_numpy
 from .metrics import evaluate_mc
 
 SEVERITIES = (1, 2, 3, 4, 5)
@@ -115,7 +115,7 @@ def evaluate_under_shift(
     accuracy, NLL, Brier, ECE, incertitudes moyennes et temps d'inférence ;
     la ligne ``clean`` (sévérité 0) sert de référence.
     """
-    y = to_numpy(labels).astype(np.int64)
+    y = check_labels(labels)
 
     def run(x, kind, sev):
         t0 = time.perf_counter()
@@ -136,7 +136,9 @@ def evaluate_under_shift(
 
 
 def summarize_shift(rows: list[dict]) -> dict:
-    """Moyennes par sévérité (toutes perturbations confondues), hors ligne ``clean``."""
+    """Moyennes par sévérité, toutes perturbations confondues.
+
+    La clé ``0`` correspond à la ligne ``clean`` (référence sans perturbation)."""
     out = {}
     for sev in sorted({r["severity"] for r in rows}):
         sel = [r for r in rows if r["severity"] == sev]

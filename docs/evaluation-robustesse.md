@@ -21,16 +21,24 @@ tenseurs PyTorch, sans dépendre de PyTorch.
 | `evaluate.py` | Pipeline complet à partir de prédictions `.npz` sauvegardées | #19 à #23 |
 
 ## Utilisation
-Sauvegarder les prédictions de chaque méthode par split dans un `.npz` contenant `labels`
-et l'une des clés `logits`, `probs` ou `mc_probs`, puis :
+Sauvegarder les prédictions de chaque méthode par split dans un `.npz` contenant `labels`,
+`sample_ids` (chaînes uniques, obligatoires si `--conformal-cal` est utilisé) et exactement
+une des clés `logits`, `probs`, `mc_probs` ou `probs_mc`, puis :
 
 ```bash
 python -m src.evaluation.evaluate --method mc_dropout --dataset cifar10 --seed 42 \
-    --cal results/predictions/mc_dropout_calibration.npz \
+    --cal results/predictions/mc_dropout_calibration_temperature.npz \
+    --conformal-cal results/predictions/mc_dropout_calibration_conformal.npz \
     --test results/predictions/mc_dropout_test.npz \
     --ood results/predictions/mc_dropout_ood.npz \
-    --out results/evaluation --plots
+    --out results/evaluation/mc_dropout-seed42 --plots
 ```
+
+Sorties : `<method>_metrics.json` (tout le détail) et `<method>_metrics.csv` avec une ligne
+brute et une ligne `+TS`. Les colonnes `ood_<score>_{auroc,aupr,fpr95}` sont calculées sur les
+probabilités de la ligne (brutes ou après TS) ; les colonnes `conformal_{lac,aps}_*` figurent
+sur la ligne `+TS`, car le conforme est appliqué aux probabilités calibrées. Un seuil conforme
+infini est exporté sous la forme `"inf"`.
 
 Robustesse aux perturbations, avec n'importe quelle fonction de prédiction :
 
@@ -42,12 +50,16 @@ save_csv([{"method": "mc_dropout", "dataset": "cifar10", "split": "test", "seed"
 ```
 
 ## Choix méthodologiques
-- ECE à 15 bins de largeur égale (Guo et al., 2017) ; MCE rapportée en complément.
+- ECE à 15 bins de largeur égale (Guo et al., 2017) ; MCE rapportée en complément. L'ECE
+  « plug-in » a un biais positif en échantillon fini : sur un petit test (quelques centaines
+  d'exemples), une ECE de quelques points peut venir du seul bruit d'échantillonnage. À
+  comparer à protocole et taille de test identiques.
 - Brier multiclasse (somme sur les classes, entre 0 et 2).
 - Information mutuelle = entropie prédictive − entropie attendue (Gal, 2016 ; Depeweg et al., 2018) : nulle pour un modèle déterministe.
-- Temperature Scaling : NLL minimisée sur log T par section dorée (NLL convexe en 1/T). Pour MC Dropout, chaque passe est remise à l'échelle avant la moyenne.
-- OOD : les exemples hors distribution sont la classe positive ; score = 1 − max p, entropie ou information mutuelle.
-- Conforme : quantile ⌈(n+1)(1−α)⌉/n sur le split calibration, appliqué au test ; le même split calibration que le Temperature Scaling.
+- Taux de variation = 1 − f_mode/T, où f_mode est le nombre de passes MC votant pour la classe modale : nul pour un modèle déterministe. Il est distinct de 1 − max p (calculé sur la moyenne des probabilités).
+- Temperature Scaling : NLL minimisée sur log T par section dorée dans [0,05 ; 20], sur le split `--cal` uniquement. À partir de logits, la NLL est convexe en β = 1/T (log-somme-exp convexe moins un terme linéaire), donc le minimum trouvé est global. Pour MC Dropout, chaque passe est remise à l'échelle avant la moyenne : la NLL de la moyenne n'est plus garantie convexe, et la section dorée fournit un minimum sur l'intervalle sans garantie de globalité (vérifier `calibration_nll_after` ≤ `calibration_nll_before` dans le JSON).
+- OOD : les exemples hors distribution sont la classe positive ; score = 1 − max p, entropie prédictive, entropie attendue ou information mutuelle. Les métriques sont rapportées avant (`ood.raw`) et après Temperature Scaling (`ood.temperature_scaled`) ; l'information mutuelle et le classement par entropie peuvent changer avec T.
+- Conforme : seuil = score de rang exact ⌈(n+1)(1−α)⌉ (sans division par n ; seuil infini si ce rang dépasse n), estimé sur un split `--conformal-cal` **indépendant** de celui du Temperature Scaling et du test, sur les probabilités après TS. Sans `--conformal-cal`, le conforme est désactivé. Détails dans la section ci-dessous.
 
 ## Références
 - Guo, Pleiss, Sun, Weinberger (2017). *On Calibration of Modern Neural Networks*. ICML.

@@ -5,16 +5,24 @@ Format d'entrée (``.npz``), un fichier par split et par méthode :
 - et **un** des tableaux : ``logits`` ``[N, C]``, ``probs`` ``[N, C]`` ou
   ``mc_probs`` ``[T, N, C]``.
 
+Optionnel : ``sample_ids`` ``[N]`` (chaînes uniques), obligatoires sur tous les
+splits dès que ``--conformal-cal`` est fourni.
+
 Exemple ::
 
     python -m src.evaluation.evaluate --method mc_dropout --dataset cifar10 --seed 42 \
-        --cal results/predictions/mc_dropout_calibration.npz \
+        --cal results/predictions/mc_dropout_calibration_temperature.npz \
+        --conformal-cal results/predictions/mc_dropout_calibration_conformal.npz \
         --test results/predictions/mc_dropout_test.npz \
         --ood results/predictions/mc_dropout_svhn.npz \
-        --out results/evaluation --plots
+        --out results/evaluation/mc_dropout-seed42 --plots
 
 Produit ``<method>_metrics.json``, ``<method>_metrics.csv`` et, avec ``--plots``,
-les diagrammes de fiabilité avant/après Temperature Scaling.
+les diagrammes de fiabilité avant/après Temperature Scaling. Le CSV contient une
+ligne brute et une ligne ``+TS`` ; les colonnes ``ood_*`` y sont calculées sur les
+probabilités correspondantes, et les colonnes ``conformal_*`` (calculées sur les
+probabilités après TS) figurent sur la ligne ``+TS``. Le dossier de sortie ne doit
+pas exister.
 """
 from __future__ import annotations
 
@@ -89,6 +97,14 @@ def _check_independent_splits(splits, *, require_ids=False):
 
 
 
+def _flatten(prefix: str, metrics: dict, keys) -> dict:
+    """Aplatit ``{score: {metric: v}}`` ou ``{metric: v}`` en colonnes CSV."""
+    if all(isinstance(v, dict) for v in metrics.values()):
+        return {f"{prefix}_{name}_{k}": sub[k] for name, sub in metrics.items()
+                for k in keys if k in sub}
+    return {f"{prefix}_{k}": metrics[k] for k in keys if k in metrics}
+
+
 def _fit_scaler(cal: dict) -> tuple[TemperatureScaler, bool]:
     if "logits" in cal:
         return TemperatureScaler().fit(cal["logits"], cal["labels"]), False
@@ -136,7 +152,24 @@ def run(method: str, dataset: str, seed: int, cal_path, test_path, ood_path=None
 
     if ood_path is not None:
         ood = load_predictions(ood_path)
-        result["ood"] = ood_detection_metrics(test["mc_probs"], ood["mc_probs"])
+        if ood["mc_probs"].shape[-1] != test["mc_probs"].shape[-1] or (
+                ("logits" in ood) != ("logits" in test)):
+            raise ValueError("OOD archive must match test class count and representation")
+        ood_scaled_mc = (scaler.transform_mc(ood["mc_probs"]) if from_probs
+                         else softmax(ood["logits"] / scaler.temperature)[None])
+        # Scores OOD rapportés avant ET après Temperature Scaling : le TS change
+        # 1 - max p et l'entropie, et donc potentiellement l'AUROC.
+        result["ood"] = {
+            "raw": ood_detection_metrics(test["mc_probs"], ood["mc_probs"]),
+            "temperature_scaled": ood_detection_metrics(test_scaled_mc, ood_scaled_mc),
+        }
+        for rec, key in ((records[0], "raw"), (records[1], "temperature_scaled")):
+            rec.update(_flatten("ood", result["ood"][key], ("auroc", "aupr", "fpr95")))
+    if result["conformal"] is not None:
+        for m, res in result["conformal"].items():
+            records[1].update(_flatten(f"conformal_{m}", res,
+                                       ("coverage", "mean_set_size", "empty_set_rate",
+                                        "min_class_coverage", "qhat")))
 
     # Reserve a distinct directory per dataset/seed/checkpoint run.
     # Do this only after all input checks and numerical computations succeed.

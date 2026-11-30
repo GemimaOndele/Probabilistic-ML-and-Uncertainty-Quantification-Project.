@@ -30,7 +30,9 @@ def _jsonable(x):
         return _jsonable(x.tolist())
     if isinstance(x, np.generic):
         x = x.item()
-    if isinstance(x, float) and not math.isfinite(x):
+    if isinstance(x, float) and math.isinf(x):
+        return "inf" if x > 0 else "-inf"  # ex. seuil conforme infini (toutes les classes)
+    if isinstance(x, float) and math.isnan(x):
         return None
     return x
 

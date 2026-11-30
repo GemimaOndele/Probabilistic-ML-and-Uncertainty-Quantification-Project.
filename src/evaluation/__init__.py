@@ -15,7 +15,7 @@ _EXPORTS = {
     "cost": ("benchmark_inference", "count_parameters", "timer"),
     "metrics": ("accuracy", "brier_score", "classification_metrics", "evaluate_mc",
                 "expected_calibration_error", "maximum_calibration_error", "nll",
-                "reliability_bins", "uncertainty_decomposition"),
+                "reliability_bins", "uncertainty_decomposition", "variation_ratio"),
     "ood": ("auroc", "aupr", "fpr_at_tpr", "ood_detection_metrics", "uncertainty_scores"),
     "report": ("comparison_table", "make_record", "save_csv", "save_json"),
     "shift": ("PERTURBATIONS", "evaluate_under_shift", "perturb", "summarize_shift"),

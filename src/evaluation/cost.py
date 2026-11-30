@@ -26,6 +26,8 @@ def benchmark_inference(predict_fn: Callable, inputs, n_repeats: int = 3, warmup
     ``n_mc_samples`` sert seulement à rapporter un coût par passe stochastique.
     """
     n = len(inputs)
+    if n == 0 or n_repeats < 1:
+        raise ValueError("inputs non vide et n_repeats >= 1 requis")
     for _ in range(warmup):
         predict_fn(inputs)
     times = []

@@ -41,15 +41,20 @@ def check_probs(probs, labels=None) -> tuple[np.ndarray, np.ndarray | None]:
         raise ValueError("les lignes de probabilités doivent sommer à 1")
     y = None
     if labels is not None:
-        raw = to_numpy(labels)
-        if raw.ndim != 1 or raw.dtype.kind not in "iu":
-            raise ValueError("étiquettes attendues : vecteur d'entiers [N]")
-        if raw.shape[0] != p.shape[0]:
-            raise ValueError(f"{p.shape[0]} prédictions mais {raw.shape[0]} étiquettes")
-        if np.any(raw < 0) or np.any(raw >= p.shape[1]):
-            raise ValueError("étiquettes hors de l'intervalle [0, C)")
-        y = raw.astype(np.int64)
+        y = check_labels(labels, n_classes=p.shape[1])
+        if y.shape[0] != p.shape[0]:
+            raise ValueError(f"{p.shape[0]} prédictions mais {y.shape[0]} étiquettes")
     return p, y
+
+
+def check_labels(labels, n_classes: int | None = None) -> np.ndarray:
+    """Valide un vecteur d'entiers ``[N]`` non vide (refuse les flottants, sans troncature)."""
+    raw = to_numpy(labels)
+    if raw.ndim != 1 or raw.shape[0] < 1 or raw.dtype.kind not in "iu":
+        raise ValueError("étiquettes attendues : vecteur d'entiers [N] non vide")
+    if np.any(raw < 0) or (n_classes is not None and np.any(raw >= n_classes)):
+        raise ValueError("étiquettes hors de l'intervalle [0, C)")
+    return raw.astype(np.int64)
 
 
 

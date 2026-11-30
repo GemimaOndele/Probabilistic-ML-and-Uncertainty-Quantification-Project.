@@ -102,3 +102,76 @@ def test_invalid_bin_counts_rejected(n_bins):
     from src.evaluation.metrics import expected_calibration_error
     with pytest.raises(ValueError,match='n_bins'):
         expected_calibration_error([[.5,.5]],[0],n_bins)
+
+
+# --- Revue d'Elias (PR #35) -------------------------------------------------
+def test_shift_rejects_float_labels_instead_of_truncating():
+    import numpy as np
+    import pytest
+    from src.evaluation.shift import evaluate_under_shift
+
+    x = np.zeros((2, 1, 4, 4))
+    with pytest.raises(ValueError):
+        evaluate_under_shift(lambda im: np.full((len(im), 2), 0.5), x,
+                             np.array([0.5, 1.9]), perturbations=(), severities=())
+
+
+def test_variation_ratio_counts_mode_votes():
+    import numpy as np
+    from src.evaluation.metrics import uncertainty_decomposition, variation_ratio
+
+    a, b = [0.6, 0.4], [0.4, 0.6]
+    mc = np.array([[a], [a], [a], [b]])  # 3 votes classe 0, 1 vote classe 1
+    np.testing.assert_allclose(variation_ratio(mc), [0.25])
+    dec = uncertainty_decomposition(mc)
+    np.testing.assert_allclose(dec["variation_ratio"], [0.25])
+    assert not np.isclose(dec["variation_ratio"][0], 1 - dec["max_prob"][0])
+    np.testing.assert_allclose(variation_ratio(np.array([a, b])), [0.0, 0.0])  # déterministe
+
+
+def test_infinite_threshold_exported_explicitly(tmp_path):
+    import json
+    from src.evaluation.report import save_json
+
+    js = save_json({"qhat": float("inf"), "neg": float("-inf")}, tmp_path / "x.json")
+    assert json.loads(js.read_text()) == {"qhat": "inf", "neg": "-inf"}
+
+
+def test_empty_inputs_rejected():
+    import numpy as np
+    import pytest
+    from src.evaluation import cost, ood
+
+    with pytest.raises(ValueError):
+        ood.auroc([], [0.5])
+    with pytest.raises(ValueError):
+        cost.benchmark_inference(lambda x: x, np.ones(0))
+
+
+def test_pipeline_exports_ood_raw_and_ts_and_conformal_in_csv(tmp_path):
+    import csv
+    import numpy as np
+    from src.evaluation._utils import softmax
+    from src.evaluation.evaluate import run
+
+    def split(n, seed, prefix):
+        r = np.random.default_rng(seed)
+        z = r.normal(0, 1.5, (n, 4))
+        y = np.array([r.choice(4, p=row) for row in softmax(z)])
+        mc = np.stack([softmax(3 * z + r.normal(0, 0.5, z.shape)) for _ in range(3)])
+        ids = np.array([f"{prefix}{i}" for i in range(n)])
+        return mc, y, ids
+
+    for name, (n, seed) in {"cal": (300, 1), "cp": (300, 2), "test": (300, 3)}.items():
+        mc, y, ids = split(n, seed, name)
+        np.savez(tmp_path / f"{name}.npz", mc_probs=mc, labels=y, sample_ids=ids)
+    rng = np.random.default_rng(4)
+    np.savez(tmp_path / "ood.npz", mc_probs=rng.dirichlet(np.ones(4), size=(3, 100)))
+    res = run("mc", "toy", 0, tmp_path / "cal.npz", tmp_path / "test.npz",
+              tmp_path / "ood.npz", tmp_path / "out", conformal_path=tmp_path / "cp.npz")
+    assert set(res["ood"]) == {"raw", "temperature_scaled"}
+    with open(tmp_path / "out" / "mc_metrics.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert rows[0]["ood_mutual_information_auroc"] and rows[1]["ood_mutual_information_auroc"]
+    assert rows[1]["conformal_lac_coverage"] and rows[1]["conformal_aps_mean_set_size"]
+    assert rows[0]["conformal_lac_coverage"] == ""

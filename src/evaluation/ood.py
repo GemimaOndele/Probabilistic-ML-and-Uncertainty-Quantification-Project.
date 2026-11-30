@@ -30,6 +30,8 @@ def uncertainty_scores(mc_probs) -> dict[str, np.ndarray]:
 
 
 def _binary_curves(scores_in, scores_out):
+    if len(scores_in) == 0 or len(scores_out) == 0:
+        raise ValueError("scores ID et OOD doivent être non vides")
     s = np.concatenate([to_numpy(scores_in), to_numpy(scores_out)]).astype(np.float64)
     y = np.concatenate([np.zeros(len(scores_in)), np.ones(len(scores_out))])
     order = np.argsort(-s, kind="mergesort")

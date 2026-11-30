@@ -101,8 +101,21 @@ def uncertainty_decomposition(mc_probs) -> dict:
         "expected_entropy": exp_ent,
         "mutual_information": mi,
         "max_prob": mean.max(axis=1),
-        "variation_ratio": 1.0 - mean.max(axis=1),
+        "variation_ratio": variation_ratio(p),
     }
+
+
+def variation_ratio(mc_probs) -> np.ndarray:
+    """Taux de variation (Freeman, 1965 ; Gal, 2016) : 1 - f_mode / T, où f_mode est
+    le nombre de passes dont l'argmax est la classe modale. Vaut 0 si toutes les
+    passes votent pour la même classe (donc toujours 0 pour un modèle déterministe).
+    À distinguer de ``1 - max_prob``, calculé sur la moyenne des probabilités."""
+    p = check_mc_probs(mc_probs)
+    t, n, c = p.shape
+    votes = p.argmax(axis=2)  # [T, N]
+    counts = np.zeros((n, c), dtype=np.int64)
+    np.add.at(counts, (np.broadcast_to(np.arange(n), (t, n)), votes), 1)
+    return 1.0 - counts.max(axis=1) / t
 
 
 # --------------------------------------------------------------------------- synthèse

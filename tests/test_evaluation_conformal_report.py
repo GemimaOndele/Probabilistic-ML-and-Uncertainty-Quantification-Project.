@@ -83,7 +83,8 @@ def test_end_to_end_pipeline(tmp_path):
     assert res["test_temperature_scaled"]["nll"] < res["test"]["nll"]
     assert res["conformal"] is None
     assert "disabled" in res["conformal_status"]
-    assert "mutual_information" in res["ood"]
+    assert "mutual_information" in res["ood"]["raw"]
+    assert "mutual_information" in res["ood"]["temperature_scaled"]
     for f in ("mc_dropout_metrics.json", "mc_dropout_metrics.csv",
               "mc_dropout_reliability.png", "mc_dropout_reliability_ts.png"):
         assert (tmp_path / "out" / f).exists()
