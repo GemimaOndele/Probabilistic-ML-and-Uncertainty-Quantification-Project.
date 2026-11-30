@@ -2,6 +2,8 @@
 
 Missions GitHub attribuées à Elias (`eliascre`) : **#12 à #17**. Toutes les expériences ci-dessous ont été exécutées localement ; les chiffres proviennent des fichiers JSON de `results/` (aucun résultat inventé). Matériel : CPU uniquement (`torch 2.15.0+cpu`, `torchvision 0.29.2+cpu`, Python 3.15, Windows).
 
+> **Statut (30 novembre 2026) :** ces chiffres sont **exploratoires**. Les splits locaux (50 000/5 000/5 000) ne sont pas les splits 80/10/10 du protocole commun, et le dataset/checkpoint officiel de #5–#11 n'est pas encore publié. Les interfaces et les archives sont prêtes ; la recette définitive sera relancée après arbitrage. Voir [`docs/recette-archives-et-chronometrage.md`](recette-archives-et-chronometrage.md).
+
 ## État des missions
 
 | Mission | Titre | Fichiers | État |
@@ -77,6 +79,20 @@ python scripts/run_ensembles.py --mc-samples 10
 # 6. Tests
 python -m pytest tests -q
 ```
+
+## Archives par seed et chronométrage (30 novembre 2026)
+
+`scripts/export_predictions.py` produit une paire calibration/test par seed et
+par méthode, avec `sample_ids` globaux, labels, ordre des classes, empreintes
+des indices et du checkpoint, statut exploratoire et mesures de temps
+uniquement sur les passes forward (échauffement et assemblage exclus). Le
+manifeste et les métadonnées sont légibles par `experiment.batch` (#33), et
+les archives par `src.evaluation.evaluate` (#35). La passe MC de détection du
+nombre de classes a été supprimée : `T=30` correspond désormais à 30 passes
+réelles. L'export interrompu a été terminé sans écrasement grâce à `--resume` :
+6 runs (3 seeds × 2 méthodes), 12 archives, hashes et `sample_ids` vérifiés.
+Détails et commandes de vérification dans
+[`docs/recette-archives-et-chronometrage.md`](recette-archives-et-chronometrage.md).
 
 ## Limites et points d'intégration
 

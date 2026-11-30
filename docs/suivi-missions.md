@@ -15,14 +15,14 @@ Ce document fait le lien entre le travail attendu sur les tickets du GitHub Proj
 
 ### Grille de validation des tickets
 
-La grille est identique sur les 6 tickets. État actuel (travail local, **aucun push ni PR effectué**) :
+La grille est identique sur les 6 tickets. État actuel (travail publié dans la **PR #34**, branche conservée, aucune fusion) :
 
 | Critère du ticket | État | Commentaire |
 |---|---|---|
-| Travail documenté et vérifié | ✅ | Documentation dans `docs/`, 11 tests unitaires verts, `compileall` OK. |
-| Résultats ou preuves joints au ticket | ✅ dans le dépôt | JSON, figures et scripts dans `results/` et `scripts/`. À joindre aux issues lors de la PR vers `dev`. |
-| Revue par un autre membre si changement de code | ⏳ | À faire : relecteur désigné par le contrat technique pour Elias = **Aminata**. |
-| Intégration via PR regroupée vers `dev` si applicable | ⏳ | À faire après accord : PR regroupée vers `dev`, puis vers `main` après revue et tests. |
+| Travail documenté et vérifié | ✅ | Documentation dans `docs/`, 19 tests unitaires verts, `compileall` OK. |
+| Résultats ou preuves joints au ticket | ✅ dans le dépôt | JSON, figures, scripts et recette d'archives dans `results/`, `scripts/` et `docs/`. Chiffres fichés comme exploratoires tant que #5–#11 ne sont pas validés. |
+| Revue par un autre membre si changement de code | ⏳ | Relecteur désigné pour Elias = **Aminata** ; demande de revue indépendante déposée sur #34. Elias a déposé une relecture indépendante de #35. |
+| Intégration via PR regroupée vers `dev` si applicable | ⏳ | À faire après accord : PR regroupée vers `dev`, puis vers `main` après revue et tests. Réconciliation CI/README/.gitignore/__init__ décrite dans `docs/recette-archives-et-chronometrage.md`. |
 
 Les messages de commit référencent les numéros de tickets (#12 … #17) comme demandé dans le README.
 
