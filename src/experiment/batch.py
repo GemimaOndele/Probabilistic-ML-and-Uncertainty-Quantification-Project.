@@ -1,5 +1,7 @@
 """Evaluate a complete paired experiment from explicitly supplied prediction archives."""
 import argparse
+import hashlib
+import re
 import json
 import math
 from pathlib import Path
@@ -18,6 +20,10 @@ def prepare(config, manifest_path):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("schema_version") != 1 or not isinstance(manifest.get("runs"), list):
         raise ValueError("manifest schema_version=1 and runs list required")
+    if "dataset" in manifest and manifest["dataset"] != config["dataset"]:
+        raise ValueError("manifest dataset mismatch")
+    if "split_seed" in manifest and manifest["split_seed"] != config["split_seed"]:
+        raise ValueError("manifest split seed mismatch")
     expected = {(seed, method) for seed in config["training_seeds"] for method in METHODS}
     seen, jobs, checkpoints = set(), [], {}
     reference = {}
@@ -46,7 +52,22 @@ def prepare(config, manifest_path):
             raise ValueError("checkpoint_id required")
         if key[0] in checkpoints and checkpoints[key[0]] != checkpoint:
             raise ValueError("paired checkpoint mismatch")
+        if any(s != key[0] and c == checkpoint for s,c in checkpoints.items()):
+            raise ValueError("checkpoint reused across independent seeds")
         checkpoints[key[0]] = checkpoint
+        if "sha256" in run:
+            hashes = run["sha256"]
+            if not isinstance(hashes, dict) or set(hashes) != {"calibration", "test"}:
+                raise ValueError("invalid archive SHA-256 manifest")
+            for split, expected_hash in hashes.items():
+                if not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+                    raise ValueError("invalid archive SHA-256")
+                digest = hashlib.sha256()
+                with paths[split].open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024*1024), b""):
+                        digest.update(chunk)
+                if digest.hexdigest() != expected_hash:
+                    raise ValueError("archive SHA-256 mismatch")
         validate_pair(paths["calibration"], paths["test"])
         for split in ("calibration", "test"):
             archive = read_predictions(paths[split])
@@ -88,11 +109,13 @@ def run_batch(config, manifest, output):
     for key, paths in jobs:
         rows[key] = evaluate_archives(paths["calibration"], paths["test"], paths["metadata"],
                                      output / f"seed-{key[0]}-{key[1]}")
-    report = {"schema_version":1, "status":"complete_archive_evaluation", "dataset":config["dataset"],
+    source_manifest = json.loads(Path(manifest).read_text(encoding="utf-8"))
+    report = {"scientific_status": "not_validated", "source_manifest_status": source_manifest.get("status", "unspecified"),
+              "schema_version":1, "status":"complete_archive_evaluation", "dataset":config["dataset"],
               "seeds":config["training_seeds"], "runs":len(rows),
               "summary":summarize(rows,config["training_seeds"]),
               "limitations":["Archive evaluation only; training and inference costs not measured.",
-                             "IDs and checkpoint declarations checked, not independently authenticated.",
+                             "IDs, checkpoint declarations and supplied archive hashes checked; not independently authenticated.",
                              "Dataset approval and scientific interpretation require team review."]}
     with (output/"summary.json").open("x", encoding="utf-8") as handle:
         json.dump(report,handle,indent=2,allow_nan=False)

@@ -12,7 +12,7 @@ def validate_config(config, *, require_dataset=False):
         raise ValueError("dataset pending team validation (#5)")
     for name in ("split_seed", "mc_passes", "ece_bins"):
         value = config.get(name)
-        if type(value) is not int or value < (0 if name == "split_seed" else 1):
+        if type(value) is not int or value < (0 if name == "split_seed" else 2 if name == "mc_passes" else 1):
             raise ValueError(f"invalid {name}")
     seeds = config.get("training_seeds")
     if not isinstance(seeds, list) or not seeds or any(type(s) is not int or s < 0 for s in seeds):

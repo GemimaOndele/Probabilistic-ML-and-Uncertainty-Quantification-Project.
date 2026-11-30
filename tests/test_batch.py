@@ -68,3 +68,29 @@ def test_dataset_pending(tmp_path):
     cfg,path,runs=fixture(tmp_path); cfg["dataset"]=None
     with pytest.raises(ValueError,match="dataset"):
         batch.prepare(cfg,path)
+
+
+def test_checkpoint_reused_between_seeds(tmp_path):
+    cfg,path,runs=fixture(tmp_path)
+    for row in runs[2:]:
+        p=tmp_path/row["metadata"]
+        meta=json.loads(p.read_text()); meta["checkpoint_id"]="checkpoint-42"; p.write_text(json.dumps(meta))
+    with pytest.raises(ValueError,match="reused"):
+        batch.prepare(cfg,path)
+
+def test_manifest_hash_verification(tmp_path):
+    import hashlib
+    cfg,path,runs=fixture(tmp_path)
+    for row in runs:
+        row["sha256"]={split:hashlib.sha256((tmp_path/row[split]).read_bytes()).hexdigest() for split in ("calibration","test")}
+    path.write_text(json.dumps({"schema_version":1,"runs":runs}))
+    assert len(batch.prepare(cfg,path))==4
+    runs[0]["sha256"]["test"]="0"*64
+    path.write_text(json.dumps({"schema_version":1,"runs":runs}))
+    with pytest.raises(ValueError,match="SHA-256 mismatch"):
+        batch.prepare(cfg,path)
+
+def test_mc_passes_must_exceed_one(tmp_path):
+    cfg,path,_=fixture(tmp_path); cfg["mc_passes"]=1
+    with pytest.raises(ValueError,match="mc_passes"):
+        batch.prepare(cfg,path)

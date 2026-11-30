@@ -56,6 +56,8 @@ def evaluate_archives(calibration, test, metadata_path, output):
         raise ValueError('class_names must be unique ordered strings matching the probability columns')
     if metadata['method'] == 'deterministic' and (cal_mc.shape[0] != 1 or test_mc.shape[0] != 1):
         raise ValueError('deterministic method requires one prediction per example')
+    if metadata['method'] != 'deterministic' and (cal_mc.shape[0] < 2 or test_mc.shape[0] < 2 or cal_mc.shape[0] != test_mc.shape[0]):
+        raise ValueError('stochastic method requires matching pass counts greater than one')
     metrics, calibration_module, report = _modules()
     scaler = calibration_module.TemperatureScaler()
     if 'logits' in cal:

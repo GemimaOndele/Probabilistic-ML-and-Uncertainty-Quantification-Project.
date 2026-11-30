@@ -95,3 +95,13 @@ def test_real_batch_evaluation_on_synthetic_archives(tmp_path):
     assert result['summary']['test_raw']['accuracy']['paired_delta_mc_minus_det']['mean']==0
     assert (output/'seed-42-mc_dropout'/'metrics.json').exists()
     assert (output/'summary.json').exists()
+
+
+def test_single_pass_stochastic_archive_rejected(tmp_path):
+    p=np.array([[[.7,.3],[.2,.8]]])
+    for split in ("cal","test"):
+        np.savez(tmp_path/f"{split}.npz",mc_probs=p,labels=[0,1],sample_ids=[split+":0",split+":1"])
+    meta={"dataset":"Fashion-MNIST","class_names":["a","b"],"checkpoint_id":"synthetic","training_seed":42,"split_seed":42,"method":"mc_dropout"}
+    path=tmp_path/"meta.json"; path.write_text(json.dumps(meta))
+    with pytest.raises(ValueError,match="pass counts"):
+        evaluate_archives(tmp_path/"cal.npz",tmp_path/"test.npz",path,tmp_path/"out")
