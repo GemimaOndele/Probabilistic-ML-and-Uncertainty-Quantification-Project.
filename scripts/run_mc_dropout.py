@@ -23,24 +23,14 @@ from torch.utils.data import DataLoader
 
 from src.data.splits import make_splits
 from src.models.cnn import build_model
-from src.uncertainty.mc_dropout import predict_mc, summarize_predictions
-from src.utils import Timer, seed_everything, write_json
-
-
-def deterministic_predictions(
-    model: torch.nn.Module, loader: DataLoader, device: torch.device
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Softmax déterministe (dropout désactivé) : référence CNN classique."""
-    model.eval()
-    probs_list, labels_list = [], []
-    with torch.no_grad():
-        for images, labels in loader:
-            logits = model(images.to(device))
-            probs_list.append(torch.softmax(logits, dim=-1).cpu().numpy())
-            labels_list.append(labels.numpy())
-    probs = np.concatenate(probs_list, axis=0)
-    labels = np.concatenate(labels_list, axis=0)
-    return probs, labels, probs.argmax(axis=1)
+from src.uncertainty.mc_dropout import (
+    num_classes_of,
+    predict_deterministic,
+    predict_mc,
+    summarize_predictions,
+    warmup_callable,
+)
+from src.utils import TIMING_SCOPE, seed_everything, time_inference, write_json
 
 
 def main(args: argparse.Namespace) -> None:
@@ -69,20 +59,36 @@ def main(args: argparse.Namespace) -> None:
             dataset, list(range(min(args.limit, len(dataset))))
         )
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False)
+    # Assemblage et transfert hors mesure : le chronomètre ne couvre que les
+    # passes forward, avec le même périmètre que export_predictions.py.
+    images = torch.cat([batch_images for batch_images, _ in loader], dim=0).to(device)
+    labels = np.concatenate([batch_labels.numpy() for _, batch_labels in loader])
+    num_classes = num_classes_of(model)
 
-    timer = Timer()
-    probs_mc = predict_mc(
-        model,
-        torch.cat([images for images, _ in loader], dim=0),
-        num_samples=args.num_samples,
-        batch_size=args.batch_size,
+    deterministic_probs, det_timing = time_inference(
+        lambda: predict_deterministic(
+            model, images, args.batch_size, device, num_classes
+        ),
         device=device,
+        examples=len(labels),
+        stochastic_passes=1,
+        batch_size=args.batch_size,
+        warmup=warmup_callable(model, images, device, stochastic=False),
+        seed=args.seed,
     )
-    mc_seconds = timer.elapsed()
-
-    deterministic_probs, labels, deterministic_pred = deterministic_predictions(
-        model, loader, device
+    probs_mc, mc_timing = time_inference(
+        lambda: predict_mc(
+            model, images, args.num_samples, args.batch_size, device, num_classes
+        ),
+        device=device,
+        examples=len(labels),
+        stochastic_passes=args.num_samples,
+        batch_size=args.batch_size,
+        warmup=warmup_callable(model, images, device),
+        seed=args.seed,
     )
+    mc_seconds = mc_timing["seconds"]
+    deterministic_pred = deterministic_probs.argmax(axis=1)
     summary = summarize_predictions(probs_mc, labels)
     correct = summary["predicted_labels"] == labels
     plugin_nll = float(
@@ -120,6 +126,13 @@ def main(args: argparse.Namespace) -> None:
         if (~correct).any()
         else None,
         "inference_seconds_mc": mc_seconds,
+        "inference_seconds_deterministic": det_timing["seconds"],
+        "timing_scope": TIMING_SCOPE,
+        "timing_seconds": {
+            "deterministic": det_timing,
+            "mc_dropout": mc_timing,
+        },
+        "archive_status": "diagnostic_only: use scripts/export_predictions.py for paired calibrated/test archives",
     }
     write_json(args.output, result)
     print(
@@ -130,7 +143,7 @@ def main(args: argparse.Namespace) -> None:
 
     if args.probs:
         Path(args.probs).parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(args.probs, probs_mc=probs_mc, labels=labels)
+        np.savez_compressed(args.probs, mc_probs=probs_mc, labels=labels)
 
 
 def parse_args() -> argparse.Namespace:

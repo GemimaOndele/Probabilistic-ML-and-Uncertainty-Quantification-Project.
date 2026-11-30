@@ -32,3 +32,18 @@ python scripts/run_ensembles.py --mc-samples 10
 python -m pytest tests -q
 ```
 
+Archives calibration/test par seed (identifiants stables, labels, ordre des
+classes, métadonnées et chronométrage homogène, consommables par #33/#35) :
+
+```powershell
+python scripts/export_predictions.py --mc-passes 30
+# Reprise sans écrasement après une interruption :
+python scripts/export_predictions.py --resume --mc-passes 30
+```
+
+Le manifeste produit est `results/predictions/fashion-mnist-exploratory/manifest.json`.
+Les splits restent **provisoires** tant que #5–#11 n'ont pas validé le dataset
+et les 80/10/10 : les chiffres Fashion-MNIST ci-dessus sont exploratoires.
+Voir [`docs/recette-archives-et-chronometrage.md`](docs/recette-archives-et-chronometrage.md)
+pour le format, les commandes de vérification et les conflits d'intégration.
+

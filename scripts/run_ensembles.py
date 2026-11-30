@@ -26,8 +26,8 @@ from torch.utils.data import DataLoader
 from src.data.splits import make_splits
 from src.models.cnn import build_model
 from src.uncertainty.decomposition import decompose_uncertainty
-from src.uncertainty.mc_dropout import predict_mc
-from src.utils import Timer, seed_everything, write_json
+from src.uncertainty.mc_dropout import predict_mc, warmup_callable
+from src.utils import TIMING_SCOPE, seed_everything, time_inference, write_json
 
 
 def load_member(path: str, device: torch.device) -> tuple[torch.nn.Module, dict]:
@@ -70,21 +70,32 @@ def main(args: argparse.Namespace) -> None:
     )
     dataset = splits[args.split]
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False)
-    images = torch.cat([batch_images for batch_images, _ in loader], dim=0)
+    images = torch.cat([batch_images for batch_images, _ in loader], dim=0).to(device)
     labels = np.concatenate([batch_labels.numpy() for _, batch_labels in loader])
 
-    timer = Timer()
-    member_probs = [
-        predict_mc(
-            model,
-            images,
-            num_samples=args.mc_samples,
-            batch_size=args.batch_size,
-            device=device,
-        )
-        for model in members
-    ]
-    inference_seconds = timer.elapsed()
+    def warmup_all() -> None:
+        for member in members:
+            warmup_callable(member, images, device)()
+
+    member_probs, timing = time_inference(
+        lambda: [
+            predict_mc(
+                model,
+                images,
+                num_samples=args.mc_samples,
+                batch_size=args.batch_size,
+                device=device,
+            )
+            for model in members
+        ],
+        device=device,
+        examples=len(labels),
+        stochastic_passes=len(members) * args.mc_samples,
+        batch_size=args.batch_size,
+        warmup=warmup_all,
+        seed=args.seed,
+    )
+    inference_seconds = timing["seconds"]
 
     probs_all = np.stack(member_probs)  # [M, T, N, K]
     decomposition = decompose_uncertainty(probs_all)
@@ -118,25 +129,47 @@ def main(args: argparse.Namespace) -> None:
         "training_seconds_per_member": training_seconds,
         "training_seconds_total": float(sum(training_seconds)),
         "inference_seconds_ensemble": inference_seconds,
+        "timing_scope": TIMING_SCOPE,
+        "timing_seconds": {"deep_ensemble": timing},
+        "archive_status": "diagnostic_only: use scripts/export_predictions.py for paired calibrated/test archives",
     }
 
-    mc_path = Path("results/mc_dropout_fashion-mnist_test.json")
+    mc_path = Path(args.mc_summary)
     if mc_path.exists():
         mc = json.loads(mc_path.read_text(encoding="utf-8"))
-        result["comparaison_mc_dropout"] = {
-            "budget_egal_passes": total_passes == mc["num_samples_T"],
-            "mc_total_passes": mc["num_samples_T"],
-            "accuracy_mc": mc["accuracy_mc"],
-            "nll_mc": mc["nll_mc"],
-            "mean_mutual_information_mc": mc["mean_mutual_information"],
-            "inference_seconds_mc": mc["inference_seconds_mc"],
-        }
+        comparable = (
+            mc.get("dataset") == base_config["dataset"]
+            and mc.get("split") == args.split
+            and mc.get("num_examples") == len(labels)
+            and mc.get("num_samples_T") == total_passes
+        )
+        if comparable:
+            result["comparaison_mc_dropout"] = {
+                "budget_egal_passes": True,
+                "mc_total_passes": mc["num_samples_T"],
+                "accuracy_mc": mc["accuracy_mc"],
+                "nll_mc": mc["nll_mc"],
+                "mean_mutual_information_mc": mc["mean_mutual_information"],
+                "inference_seconds_mc": mc["inference_seconds_mc"],
+            }
+        else:
+            result["comparaison_mc_dropout"] = {
+                "status": "skipped_incompatible_summary",
+                "reason": "le résumé MC doit avoir le même dataset, split, effectif et budget de passes",
+            }
 
     write_json(args.output, result)
     if args.probs:
         Path(args.probs).parent.mkdir(parents=True, exist_ok=True)
+        # Clé canonique attendue par #33/#35 : toutes les passes stochastiques,
+        # y compris celles des membres, dans un seul tableau [M*T, N, K].
         np.savez_compressed(
-            args.probs, probs_mc_per_member=probs_all, labels=labels
+            args.probs, mc_probs=probs_all.reshape(-1, *probs_all.shape[2:]), labels=labels
+        )
+    if args.member_probs:
+        Path(args.member_probs).parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(
+            args.member_probs, probs_mc_per_member=probs_all, labels=labels
         )
     print(
         f"Deep Ensemble M={len(members)} x T={args.mc_samples} "
@@ -166,6 +199,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", default="results/deep_ensembles_fashion-mnist.json")
     parser.add_argument(
         "--probs", default="results/probs_ensemble_fashion-mnist_test.npz"
+    )
+    parser.add_argument(
+        "--member-probs",
+        default="results/probs_ensemble_membres_fashion-mnist_test.npz",
+        help="diagnostic [M,T,N,K] séparé, non consommable par l'évaluateur commun",
+    )
+    parser.add_argument(
+        "--mc-summary",
+        default="results/mc_dropout_fashion-mnist_test.json",
+        help="résumé MC à comparer uniquement s'il a le même protocole",
     )
     return parser.parse_args()
 

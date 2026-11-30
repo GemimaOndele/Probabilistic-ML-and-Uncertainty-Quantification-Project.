@@ -28,35 +28,104 @@ def entropy(probs: np.ndarray, axis: int = -1) -> np.ndarray:
     return -np.sum(p * np.log(p), axis=axis)
 
 
+def num_classes_of(model: nn.Module) -> int:
+    """Lit le nombre de classes dans la dernière couche linéaire du modèle.
+
+    Évite une passe réseau supplémentaire (et, en MC, un masque dropout
+    supplémentaire non compté dans le budget de passes annoncé).
+    """
+    linears = [module for module in model.modules() if isinstance(module, nn.Linear)]
+    if not linears:
+        raise ValueError("impossible de déduire le nombre de classes du modèle")
+    return int(linears[-1].out_features)
+
+
 def predict_mc(
     model: nn.Module,
     inputs: Tensor,
     num_samples: int = 30,
     batch_size: int = 256,
     device: torch.device | str | None = None,
+    num_classes: int | None = None,
 ) -> np.ndarray:
     """Probabilités MC Dropout de forme ``[T, N, K]``.
 
     Le modèle est passé en ``model.eval()`` et seuls les dropout sont
     réactivés : BatchNorm utilise ses statistiques courantes (pas de bruit
-    de batch parasite). Aucun gradient n'est calculé.
+    de batch parasite). Aucun gradient n'est calculé. Exactement
+    ``num_samples`` passes stochastiques sont effectuées : le nombre de
+    classes est déduit de l'architecture, sans passe d'initialisation.
     """
     if num_samples < 1:
         raise ValueError("num_samples doit etre >= 1")
+    if batch_size < 1:
+        raise ValueError("batch_size doit etre >= 1")
     device = device or next(model.parameters()).device
     model.to(device)
     x = inputs.to(device)
     n = x.shape[0]
-    # Le nombre de classes est déduit de la première passe (sortie logits).
+    k = num_classes if num_classes is not None else num_classes_of(model)
+    if k < 2:
+        raise ValueError("au moins deux classes sont requises")
     with torch.no_grad(), mc_dropout_mode(model):
-        num_classes = model(x[:1]).shape[-1]
-        probs = np.empty((num_samples, n, num_classes), dtype=np.float32)
+        probs = np.empty((num_samples, n, k), dtype=np.float32)
         for t in range(num_samples):
             for start in range(0, n, batch_size):
                 batch = x[start : start + batch_size]
                 logits = model(batch)
                 p = torch.softmax(logits, dim=-1).cpu().numpy()
                 probs[t, start : start + len(batch)] = p
+    return probs
+
+
+def warmup_callable(
+    model: nn.Module,
+    inputs: Tensor,
+    device: torch.device | str | None = None,
+    stochastic: bool = True,
+):
+    """Construit une fonction d'échauffement hors mesure du chronomètre.
+
+    Le générateur aléatoire est remis à la graine de l'expérience par
+    ``utils.time_inference`` après l'échauffement : les passes comptées ne
+    dépendent donc pas de la taille du warm-up.
+    """
+    device = device or next(model.parameters()).device
+    sample = inputs[: min(32, len(inputs))].to(device)
+
+    def warmup() -> None:
+        model.eval()
+        with torch.no_grad():
+            if stochastic:
+                with mc_dropout_mode(model):
+                    model(sample)
+            else:
+                model(sample)
+
+    return warmup
+
+
+def predict_deterministic(
+    model: nn.Module,
+    inputs: Tensor,
+    batch_size: int = 256,
+    device: torch.device | str | None = None,
+    num_classes: int | None = None,
+) -> np.ndarray:
+    """Probabilités softmax déterministes ``[N, K]`` (dropout désactivé)."""
+    if batch_size < 1:
+        raise ValueError("batch_size doit etre >= 1")
+    device = device or next(model.parameters()).device
+    model.to(device)
+    model.eval()
+    x = inputs.to(device)
+    k = num_classes if num_classes is not None else num_classes_of(model)
+    with torch.no_grad():
+        probs = np.empty((x.shape[0], k), dtype=np.float32)
+        for start in range(0, x.shape[0], batch_size):
+            batch = x[start : start + batch_size]
+            p = torch.softmax(model(batch), dim=-1).cpu().numpy()
+            probs[start : start + len(batch)] = p
     return probs
 
 

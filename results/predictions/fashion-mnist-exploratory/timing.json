@@ -1,0 +1,140 @@
+{
+  "42": {
+    "calibration": {
+      "deterministic": {
+        "seconds": 1.1271180000039749,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 5000,
+        "stochastic_passes": 1,
+        "batch_size": 256,
+        "seconds_per_example": 0.00022542360000079497,
+        "device": "cpu",
+        "warmup_excluded": true
+      },
+      "mc_dropout": {
+        "seconds": 41.54279300000053,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 5000,
+        "stochastic_passes": 30,
+        "batch_size": 256,
+        "seconds_per_example": 0.008308558600000106,
+        "device": "cpu",
+        "warmup_excluded": true
+      }
+    },
+    "test": {
+      "deterministic": {
+        "seconds": 2.8325150000018766,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 10000,
+        "stochastic_passes": 1,
+        "batch_size": 256,
+        "seconds_per_example": 0.00028325150000018767,
+        "device": "cpu",
+        "warmup_excluded": true
+      },
+      "mc_dropout": {
+        "seconds": 67.83907829999225,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 10000,
+        "stochastic_passes": 30,
+        "batch_size": 256,
+        "seconds_per_example": 0.006783907829999225,
+        "device": "cpu",
+        "warmup_excluded": true
+      }
+    }
+  },
+  "43": {
+    "calibration": {
+      "deterministic": {
+        "seconds": 1.2637178000004496,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 5000,
+        "stochastic_passes": 1,
+        "batch_size": 256,
+        "seconds_per_example": 0.0002527435600000899,
+        "device": "cpu",
+        "warmup_excluded": true
+      },
+      "mc_dropout": {
+        "seconds": 36.26220269998885,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 5000,
+        "stochastic_passes": 30,
+        "batch_size": 256,
+        "seconds_per_example": 0.007252440539997769,
+        "device": "cpu",
+        "warmup_excluded": true
+      }
+    },
+    "test": {
+      "deterministic": {
+        "seconds": 2.0949537999986205,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 10000,
+        "stochastic_passes": 1,
+        "batch_size": 256,
+        "seconds_per_example": 0.00020949537999986206,
+        "device": "cpu",
+        "warmup_excluded": true
+      },
+      "mc_dropout": {
+        "seconds": 73.82307239998772,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 10000,
+        "stochastic_passes": 30,
+        "batch_size": 256,
+        "seconds_per_example": 0.007382307239998772,
+        "device": "cpu",
+        "warmup_excluded": true
+      }
+    }
+  },
+  "44": {
+    "calibration": {
+      "deterministic": {
+        "seconds": 1.2327009000000544,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 5000,
+        "stochastic_passes": 1,
+        "batch_size": 256,
+        "seconds_per_example": 0.0002465401800000109,
+        "device": "cpu",
+        "warmup_excluded": true
+      },
+      "mc_dropout": {
+        "seconds": 36.89415750000626,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 5000,
+        "stochastic_passes": 30,
+        "batch_size": 256,
+        "seconds_per_example": 0.007378831500001252,
+        "device": "cpu",
+        "warmup_excluded": true
+      }
+    },
+    "test": {
+      "deterministic": {
+        "seconds": 2.0808274000000893,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 10000,
+        "stochastic_passes": 1,
+        "batch_size": 256,
+        "seconds_per_example": 0.00020808274000000892,
+        "device": "cpu",
+        "warmup_excluded": true
+      },
+      "mc_dropout": {
+        "seconds": 87.6117372000001,
+        "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+        "examples": 10000,
+        "stochastic_passes": 30,
+        "batch_size": 256,
+        "seconds_per_example": 0.00876117372000001,
+        "device": "cpu",
+        "warmup_excluded": true
+      }
+    }
+  }
+}
