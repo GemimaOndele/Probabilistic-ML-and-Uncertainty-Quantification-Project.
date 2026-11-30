@@ -95,6 +95,8 @@ def test_real_batch_evaluation_on_synthetic_archives(tmp_path):
     assert result['summary']['test_raw']['accuracy']['paired_delta_mc_minus_det']['mean']==0
     assert (output/'seed-42-mc_dropout'/'metrics.json').exists()
     assert (output/'summary.json').exists()
+    assert result['uncertainty']['mc_dropout']['test_raw']['mean_mutual_information']['mean'] == 0
+    assert result['timing']['status'] == 'not_provided'
 
 
 def test_single_pass_stochastic_archive_rejected(tmp_path):

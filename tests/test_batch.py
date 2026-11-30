@@ -94,3 +94,35 @@ def test_mc_passes_must_exceed_one(tmp_path):
     cfg,path,_=fixture(tmp_path); cfg["mc_passes"]=1
     with pytest.raises(ValueError,match="mc_passes"):
         batch.prepare(cfg,path)
+
+
+def test_uncertainty_undefined_groups_not_zero():
+    rows = {}
+    for seed,wrong in ((42,.3),(43,float("nan"))):
+        rows[seed,"mc_dropout"]={v:{"mean_mutual_information":.1,"mean_mutual_information_correct":.05,
+          "mean_mutual_information_wrong":wrong} for v in ("test_raw","test_calibrated")}
+    res=batch.summarize_uncertainty(rows,[42,43])
+    assert res["deterministic"]=="not_estimated"
+    wrong=res["mc_dropout"]["test_raw"]["mean_mutual_information_wrong"]
+    assert wrong=={"mean":.3,"sample_std":None,"seeds_defined":1,"seeds_total":2}
+
+def test_timing_validation_and_pairing(tmp_path):
+    cfg,path,runs=fixture(tmp_path)
+    jobs=batch.prepare(cfg,path)
+    timing={}
+    for seed in cfg["training_seeds"]:
+        timing[str(seed)]={"test":{method:{"seconds":2. if method=="deterministic" else 6.,
+            "examples":2,"stochastic_passes":1 if method=="deterministic" else 2,"batch_size":2,
+            "scope":"model_forward_only_excludes_loading_batching_transfer_and_warmup",
+            "device":"cpu","warmup_excluded":True} for method in batch.METHODS}}
+    result=batch.summarize_timing(timing,cfg,jobs)
+    assert result["paired_ratio_mc_over_det"]["mean"]==3
+    assert result["deterministic"]["mean"]==1
+    assert result["status"].startswith("producer_reported")
+    timing["43"]["test"]["mc_dropout"]["batch_size"]=4
+    with pytest.raises(ValueError,match="context"):
+        batch.summarize_timing(timing,cfg,jobs)
+    timing["43"]["test"]["mc_dropout"]["batch_size"]=2
+    timing["43"]["test"]["mc_dropout"]["stochastic_passes"]=3
+    with pytest.raises(ValueError,match="protocol"):
+        batch.summarize_timing(timing,cfg,jobs)

@@ -57,3 +57,6 @@ Commandes de reproduction, versions, manifestes, résultats par seed, tests comp
 - [ ] Résultats reproduits, figures sourcées et coûts homogènes.
 - [ ] Texte relu collectivement ; chiffres identiques aux exports.
 - [ ] PDF de 8–12 pages hors annexes vérifié, ZIP testé après extraction.
+
+### Note de suivi — 30 novembre 2026 : chronométrage exploratoire
+Le fichier [timing.json d'Elias](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./blob/050d4d2e82742bba9f27bddd98219db5cdbdec8a/results/predictions/fashion-mnist-exploratory/timing.json) déclare les durées des passes forward sur 10 000 images test, CPU, batch 256, warm-up exclu. Les trois seeds donnent respectivement CNN 2.83 / 2.09 / 2.08 s et MC Dropout (30 passes) 67.84 / 73.82 / 87.61 s. Moyennes : 2.34 s et 76.42 s ; moyenne des ratios appariés 33.76. Ces mesures sont déclarées par le producteur et non remesurées ici ; elles ne couvrent pas l'entraînement, ne certifient pas l'identité du matériel et concernent le protocole provisoire 50k/5k/5k. Ne pas les présenter comme des résultats définitifs. Les archives NPZ ne sont pas publiées, donc aucune nouvelle métrique scientifique n'est inférée à partir des manifestes seuls.

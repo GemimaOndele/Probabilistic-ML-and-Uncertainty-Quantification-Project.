@@ -86,11 +86,14 @@ def prepare(config, manifest_path):
         raise ValueError("incomplete paired experiment")
     return sorted(jobs)
 
+def stats(values):
+    if not values:
+        return {"mean": None, "sample_std": None}
+    if any(not math.isfinite(v) for v in values):
+        raise ValueError("nonfinite scalar metric")
+    return {"mean": statistics.mean(values), "sample_std": statistics.stdev(values) if len(values)>1 else None}
+
 def summarize(rows, seeds):
-    def stats(values):
-        if any(not math.isfinite(v) for v in values):
-            raise ValueError("nonfinite scalar metric")
-        return {"mean": statistics.mean(values), "sample_std": statistics.stdev(values) if len(values)>1 else None}
     summary = {}
     for variant in ("test_raw", "test_calibrated"):
         summary[variant] = {}
@@ -101,8 +104,66 @@ def summarize(rows, seeds):
                                         "paired_delta_mc_minus_det":stats([b-a for a,b in zip(det,mc)])}
     return summary
 
-def run_batch(config, manifest, output):
+def summarize_uncertainty(rows, seeds):
+    """MI is not estimated by the deterministic model; empty subgroups stay undefined."""
+    output = {}
+    for variant in ("test_raw", "test_calibrated"):
+        output[variant] = {}
+        for metric in ("mean_mutual_information", "mean_mutual_information_correct", "mean_mutual_information_wrong"):
+            values = []
+            for seed in seeds:
+                value = rows[seed, "mc_dropout"][variant].get(metric)
+                if value is not None and math.isfinite(float(value)):
+                    values.append(float(value))
+            output[variant][metric] = {**stats(values), "seeds_defined": len(values), "seeds_total": len(seeds)}
+    return {"unit": "nat", "deterministic": "not_estimated", "mc_dropout": output}
+
+def summarize_timing(timing, config, jobs):
+    """Summarize producer-reported test timings, never pretend to measure them."""
+    scope = "model_forward_only_excludes_loading_batching_transfer_and_warmup"
+    seeds = config["training_seeds"]
+    if not isinstance(timing, dict) or set(timing) != {str(s) for s in seeds}:
+        raise ValueError("timing seeds mismatch")
+    context = None
+    samples = {}
+    for (seed, method), paths in jobs:
+        samples[seed, method] = len(read_predictions(paths["test"])["labels"])
+    data = {}
+    for seed in seeds:
+        block = timing[str(seed)]
+        if not isinstance(block, dict) or not isinstance(block.get("test"), dict) or set(block["test"]) != set(METHODS):
+            raise ValueError("timing test methods mismatch")
+        data[seed] = {}
+        for method in METHODS:
+            row = block["test"][method]
+            if not isinstance(row, dict):
+                raise ValueError("invalid timing row")
+            seconds, examples, passes, batch = (row.get(k) for k in ("seconds", "examples", "stochastic_passes", "batch_size"))
+            if (type(seconds) not in (int,float) or not math.isfinite(seconds) or seconds <= 0
+                or type(examples) is not int or examples != samples[seed,method]
+                or type(passes) is not int or passes != (config["mc_passes"] if method == "mc_dropout" else 1)
+                or type(batch) is not int or batch < 1
+                or row.get("scope") != scope or row.get("device") != config["device"]
+                or row.get("warmup_excluded") is not True):
+                raise ValueError("incompatible timing protocol")
+            ctx = (row["scope"], row["device"], batch, examples)
+            if context is not None and ctx != context:
+                raise ValueError("timing context differs across runs")
+            context = ctx
+            data[seed][method] = float(seconds) / examples
+    return {"status": "producer_reported_not_independently_measured", "unit": "seconds_per_example",
+            "scope": scope, "device": context[1], "batch_size": context[2], "test_examples": context[3],
+            "deterministic": stats([data[s]["deterministic"] for s in seeds]),
+            "mc_dropout": stats([data[s]["mc_dropout"] for s in seeds]),
+            "paired_ratio_mc_over_det": stats([data[s]["mc_dropout"]/data[s]["deterministic"] for s in seeds]),
+            "limitations": "Hardware identity and measurement implementation are not independently verified; training cost is excluded."}
+
+def run_batch(config, manifest, output, timing_path=None):
     jobs = prepare(config, manifest)
+    timing_summary = {"status": "not_provided"}
+    if timing_path is not None:
+        timing_summary = summarize_timing(json.loads(Path(timing_path).read_text(encoding="utf-8")), config, jobs)
+        timing_summary["source_sha256"] = hashlib.sha256(Path(timing_path).read_bytes()).hexdigest()
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     rows = {}
@@ -114,7 +175,8 @@ def run_batch(config, manifest, output):
               "schema_version":1, "status":"complete_archive_evaluation", "dataset":config["dataset"],
               "seeds":config["training_seeds"], "runs":len(rows),
               "summary":summarize(rows,config["training_seeds"]),
-              "limitations":["Archive evaluation only; training and inference costs not measured.",
+              "uncertainty":summarize_uncertainty(rows,config["training_seeds"]), "timing":timing_summary,
+              "limitations":["Archive evaluation only; optional timing summary is producer-reported, not measured here.",
                              "IDs, checkpoint declarations and supplied archive hashes checked; not independently authenticated.",
                              "Dataset approval and scientific interpretation require team review."]}
     with (output/"summary.json").open("x", encoding="utf-8") as handle:
@@ -127,10 +189,11 @@ def main(argv=None):
     parser.add_argument("--config",default="configs/experiment.json")
     parser.add_argument("--manifest",required=True)
     parser.add_argument("--output",required=True)
+    parser.add_argument("--timing",help="optional producer-reported timing.json")
     args=parser.parse_args(argv)
     try:
         config=json.loads(Path(args.config).read_text(encoding="utf-8"))
-        result=run_batch(config,args.manifest,args.output)
+        result=run_batch(config,args.manifest,args.output,args.timing)
     except (ValueError,OSError,RuntimeError) as exc:
         parser.exit(2,f"error: {exc}\n")
     print(json.dumps({"status":result["status"],"runs":result["runs"]}))
