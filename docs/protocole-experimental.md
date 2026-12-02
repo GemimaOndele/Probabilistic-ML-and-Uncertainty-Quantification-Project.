@@ -10,3 +10,5 @@
 8. Exporter une ligne par seed/méthode/split/perturbation. Rapporter moyenne et écart-type entre seeds, résultats appariés et effectifs. Chronométrer entraînement et inférence séparément, warm-up hors mesure, synchronisation CUDA avant/après, matériel et batch size identiques. Présenter le coût total MC et le coût par image.
 
 Les garanties conformes éventuelles demandent un jeu de calibration réservé indépendant de celui utilisé pour régler la température, ou une justification méthodologique explicite. Les expériences finales attendent validation du dataset et des choix de perturbation. Les données synthétiques de tests logiciels ne sont pas des résultats scientifiques.
+
+La proposition Fashion-MNIST 80/10/10 du 2 décembre reste à confirmer dans #5. Voir `docs/recette-finale.md` pour les contrôles d'indices et d'identité des archives avant évaluation.

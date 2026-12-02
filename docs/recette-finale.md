@@ -37,3 +37,18 @@ Les pins de la CI sont actualisés vers Elias `050d4d2` et Omar `2050847`. Les a
 
 ## Synthèse de l'incertitude et du coût
 Le batch résume désormais l'information mutuelle MC en nats avant/après calibration, globalement et sur les prédictions correctes/erronées ; les sous-groupes vides restent indéfinis et le nombre de seeds définies est indiqué. L'information mutuelle du déterministe est notée non estimée. Option `--timing chemin/timing.json` : agrège les mesures test déclarées par le producteur (secondes/image et ratio apparié MC/déterministe), avec contrôle du périmètre, device, batch, effectif, passes et seeds. Aucune mesure de durée n'est effectuée par ce consommateur ; matériel et protocole doivent être attestés séparément. Sans timing, le statut est not_provided. Les résultats restent non validés scientifiquement.
+
+## 2 décembre — contrôle préalable de la proposition Fashion-MNIST
+La proposition d'Aminata (message transmis par la coordinatrice) est Fashion-MNIST stratifié 48k/6k/6k, test officiel 10k. Elle n'est pas encore confirmée dans #5 par tous les membres. La branche data-baseline n'est pas encore publiée ; ne pas réutiliser les anciens indices 50k/5k/5k. La configuration de référence reste en attente.
+
+Après réception du manifeste d'indices au format de #34, exécuter :
+```bash
+python -m experiment.preflight --indices CHEMIN_INDICES.json
+python -m experiment.preflight --indices CHEMIN_INDICES.json --root data/raw
+```
+Le premier contrôle vérifie les tailles exactes, bornes, unicité et couverture du pool officiel, sans vérifier la stratification. Le second lit les labels Fashion-MNIST locaux (pas de téléchargement automatique) et vérifie les effectifs par classe. Après accord collectif, mise à jour de la configuration et réexport des prédictions :
+```bash
+python -m experiment.preflight --indices CHEMIN_INDICES.json --root data/raw --manifest CHEMIN_PREDICTIONS/manifest.json --config configs/experiment.json
+python -m experiment.batch --manifest CHEMIN_PREDICTIONS/manifest.json --timing CHEMIN_PREDICTIONS/timing.json --output results/evaluation-finale
+```
+Le précontrôle réutilise la validation des six runs et compare les identifiants globaux ordonnés et les labels aux indices officiels, l'ordre des classes et l'empreinte du manifeste déclarée dans la métadonnée calibration. Il ne prouve pas l'authenticité des données/checkpoints ni que les modèles ont réellement été entraînés sur les indices déclarés. Vérifier séparément les empreintes des fichiers, le modèle, la normalisation, le code d'entraînement et l'environnement commun. Les tests de ce contrôle utilisent des indices et labels synthétiques ; aucune expérience réelle n'est revendiquée. Si le format d'Aminata diffère, adapter le lecteur après inspection, sans reconstruire ni réordonner silencieusement les splits.
