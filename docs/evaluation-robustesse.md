@@ -38,7 +38,8 @@ Sorties : `<method>_metrics.json` (tout le détail) et `<method>_metrics.csv` av
 brute et une ligne `+TS`. Les colonnes `ood_<score>_{auroc,aupr,fpr95}` sont calculées sur les
 probabilités de la ligne (brutes ou après TS) ; les colonnes `conformal_{lac,aps}_*` figurent
 sur la ligne `+TS`, car le conforme est appliqué aux probabilités calibrées. Un seuil conforme
-infini est exporté sous la forme `"inf"`.
+infini est exporté sous la forme `"inf"`. Le tableau Markdown affiché par la commande reprend les mêmes colonnes `ood_*` et
+`conformal_*` après les métriques principales.
 
 Robustesse aux perturbations, avec n'importe quelle fonction de prédiction :
 

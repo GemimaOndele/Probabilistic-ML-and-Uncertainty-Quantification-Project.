@@ -175,3 +175,36 @@ def test_pipeline_exports_ood_raw_and_ts_and_conformal_in_csv(tmp_path):
     assert rows[0]["ood_mutual_information_auroc"] and rows[1]["ood_mutual_information_auroc"]
     assert rows[1]["conformal_lac_coverage"] and rows[1]["conformal_aps_mean_set_size"]
     assert rows[0]["conformal_lac_coverage"] == ""
+
+
+def test_comparison_table_shows_ood_and_conformal_columns(tmp_path):
+    """Revue d'Elias (PR #35, 2e passe) : le tableau Markdown doit montrer ood_* et conformal_*."""
+    import numpy as np
+    from src.evaluation._utils import softmax
+    from src.evaluation.evaluate import run
+    from src.evaluation.report import comparison_table
+
+    def split(n, seed, prefix):
+        r = np.random.default_rng(seed)
+        z = r.normal(0, 1.5, (n, 4))
+        y = np.array([r.choice(4, p=row) for row in softmax(z)])
+        mc = np.stack([softmax(3 * z + r.normal(0, 0.5, z.shape)) for _ in range(3)])
+        return mc, y, np.array([f"{prefix}{i}" for i in range(n)])
+
+    for name, seed in {"cal": 1, "cp": 2, "test": 3}.items():
+        mc, y, ids = split(200, seed, name)
+        np.savez(tmp_path / f"{name}.npz", mc_probs=mc, labels=y, sample_ids=ids)
+    np.savez(tmp_path / "ood.npz",
+             mc_probs=np.random.default_rng(4).dirichlet(np.ones(4), size=(3, 80)))
+    res = run("mc", "toy", 0, tmp_path / "cal.npz", tmp_path / "test.npz",
+              tmp_path / "ood.npz", tmp_path / "out", conformal_path=tmp_path / "cp.npz")
+    header = res["table"].splitlines()[0]
+    for col in ("ood_mutual_information_auroc", "ood_max_prob_fpr95",
+                "conformal_lac_coverage", "conformal_aps_mean_set_size"):
+        assert col in header
+
+    rec = {"method": "m", "split": "test", "accuracy": 0.9, "ood_x_auroc": 0.8,
+           "conformal_lac_qhat": float("inf")}
+    full = comparison_table([rec])
+    assert "ood_x_auroc" in full and "| inf |" in full
+    assert "ood_x_auroc" not in comparison_table([rec], extra_prefixes=())

@@ -73,9 +73,22 @@ def save_csv(records: list[dict], path) -> Path:
     return path
 
 
-def comparison_table(records: list[dict], columns=TABLE_COLUMNS, fmt: str = "{:.4f}") -> str:
-    """Tableau Markdown à protocole constant (une ligne par méthode × split)."""
+TABLE_EXTRA_PREFIXES = ("ood_", "conformal_")
+
+
+def comparison_table(records: list[dict], columns=TABLE_COLUMNS, fmt: str = "{:.4f}",
+                     extra_prefixes=TABLE_EXTRA_PREFIXES) -> str:
+    """Tableau Markdown à protocole constant (une ligne par méthode × split).
+
+    Colonnes : celles de ``columns`` présentes dans au moins un enregistrement,
+    puis toutes les colonnes dont le nom commence par un préfixe de
+    ``extra_prefixes`` (par défaut ``ood_*`` et ``conformal_*``, produites par
+    ``evaluate.run``), dans leur ordre de première apparition. Passer
+    ``extra_prefixes=()`` pour un tableau limité à ``columns``.
+    """
     cols = [c for c in columns if any(c in r for r in records)]
+    for r in records:
+        cols += [k for k in r if k not in cols and k.startswith(tuple(extra_prefixes))]
     lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     for r in records:
         cells = []
