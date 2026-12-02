@@ -7,10 +7,9 @@ manifeste consommable par ``python -m experiment.batch`` (PR #33) et par
 globaux et disjoints entre calibration et test ; l'ordre des classes et
 l'empreinte des indices sont enregistrés.
 
-Les splits utilisés par défaut restent **provisoires** (50 000/5 000/5 000) :
-ils ne doivent pas être présentés comme les splits 80/10/10 validés par #5–#11.
-Avec ``--indices``, un manifeste d'indices officiel peut être branché sans
-modifier le reste de la chaîne.
+Sans ``--indices``, les splits générés par défaut (48 000/6 000/6 000) sont
+exploratoires et non stratifiés. Pour les expériences officielles, fournir
+le manifeste stratifié validé ; le reste de la chaîne le réutilise tel quel.
 
 Exemple :
     python scripts/export_predictions.py --mc-passes 30
@@ -113,7 +112,40 @@ def main(args: argparse.Namespace) -> None:
             f"le dossier de sortie n'est pas vide : {out_dir} "
             "(choisir un nouveau --out-dir ou reprendre avec --resume)"
         )
-    out_dir.mkdir(parents=True, exist_ok=True)
+
+    checkpoints = []
+    for seed in args.seeds:
+        checkpoint_path = Path(args.checkpoint_template.format(dataset=dataset, seed=seed))
+        checkpoint = load_checkpoint(checkpoint_path)
+        config = checkpoint["config"]
+        checkpoint_dataset = config.get("dataset")
+        if (
+            not isinstance(checkpoint_dataset, str)
+            or canonical_dataset(checkpoint_dataset).lower() != dataset
+        ):
+            raise ValueError(f"dataset du checkpoint incompatible : {checkpoint_path}")
+        if config.get("seed") != seed:
+            raise ValueError(f"seed d'entraînement incompatible : {checkpoint_path}")
+        if config.get("split_seed", config.get("seed")) != args.split_seed:
+            raise ValueError(f"seed de split incompatible : {checkpoint_path}")
+        if args.indices and config.get("split_indices_source") == "generated_exploratory":
+            raise ValueError(
+                f"checkpoint exploratoire incompatible avec le manifeste officiel : {checkpoint_path}"
+            )
+        checkpoints.append((seed, checkpoint_path, checkpoint))
+
+    checkpoint_hashes = [
+        checkpoint["config"].get("split_indices_sha256")
+        for _, _, checkpoint in checkpoints
+    ]
+    recorded_hashes = {value for value in checkpoint_hashes if value is not None}
+    if recorded_hashes and (
+        len(recorded_hashes) != 1 or any(value is None for value in checkpoint_hashes)
+    ):
+        raise ValueError("les checkpoints ne référencent pas tous le même manifeste")
+    expected_hash = next(iter(recorded_hashes), None)
+    if expected_hash is not None and not args.indices:
+        raise ValueError("fournir --indices pour réutiliser le manifeste des checkpoints")
 
     indices_path = Path(args.indices) if args.indices else Path(
         args.indices_default.format(dataset=dataset, seed=args.split_seed)
@@ -126,22 +158,27 @@ def main(args: argparse.Namespace) -> None:
         calib_size=args.calib_size,
         indices_path=indices_path,
         load_indices=bool(args.indices),
+        expected_indices_sha256=expected_hash,
     )
     split_indices = load_split_indices(indices_path)
     indices_sha = sha256_file(indices_path)
+    for _, checkpoint_path, checkpoint in checkpoints:
+        config = checkpoint["config"]
+        if (
+            config.get("val_size", len(splits["validation"]))
+            != len(splits["validation"])
+            or config.get("calib_size", len(splits["calibration"]))
+            != len(splits["calibration"])
+        ):
+            raise ValueError(f"tailles de splits du checkpoint incompatibles : {checkpoint_path}")
+    out_dir.mkdir(parents=True, exist_ok=True)
     names = class_names_from_manifest(dataset, args.data_manifest)
     data_sha = sha256_file(args.data_manifest)
     env = environment(device)
     commit = git_commit()
 
-    for seed in args.seeds:
-        checkpoint_path = Path(args.checkpoint_template.format(dataset=dataset, seed=seed))
-        checkpoint = load_checkpoint(checkpoint_path)
+    for seed, checkpoint_path, checkpoint in checkpoints:
         config = checkpoint["config"]
-        if config.get("dataset") != dataset:
-            raise ValueError(f"dataset du checkpoint incompatible : {checkpoint_path}")
-        if config.get("split_seed", config.get("seed")) != args.split_seed:
-            raise ValueError(f"seed de split incompatible : {checkpoint_path}")
         checkpoint_id = f"{checkpoint_path.stem}@sha256:{sha256_file(checkpoint_path)[:16]}"
         model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
         model.load_state_dict(checkpoint["model_state_dict"])
@@ -264,8 +301,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--root", default="data/raw")
     parser.add_argument("--split-seed", type=int, default=42)
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
-    parser.add_argument("--val-size", type=int, default=5000)
-    parser.add_argument("--calib-size", type=int, default=5000)
+    parser.add_argument("--val-size", type=int, default=6000)
+    parser.add_argument("--calib-size", type=int, default=6000)
     parser.add_argument("--mc-passes", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--device", default="cpu", choices=("cpu", "cuda"))
@@ -281,7 +318,7 @@ def parse_args() -> argparse.Namespace:
         default="results/checkpoints/baseline_{dataset}_seed{seed}.pt",
     )
     parser.add_argument("--data-manifest", default="results/data_manifest.json")
-    parser.add_argument("--out-dir", default="results/predictions/fashion-mnist-exploratory")
+    parser.add_argument("--out-dir", default="results/predictions/fashion-mnist-run")
     parser.add_argument(
         "--resume",
         action="store_true",

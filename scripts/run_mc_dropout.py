@@ -6,7 +6,7 @@ mutuelle). Les probabilités ``[T, N, K]`` sont exportées pour la branche
 d'évaluation (Omar) et un résumé JSON est produit (aucun résultat inventé).
 
 Exemple :
-    python scripts/run_mc_dropout.py --num-samples 30
+    python scripts/run_mc_dropout.py --num-samples 30 --indices data/splits/fashion-mnist-split-seed42.json
 """
 
 from __future__ import annotations
@@ -21,7 +21,8 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from src.data.splits import make_splits
+from src.data.archives import canonical_dataset, sha256_file
+from src.data.splits import make_splits, split_manifest_sha256
 from src.models.cnn import build_model
 from src.uncertainty.mc_dropout import (
     num_classes_of,
@@ -43,16 +44,30 @@ def main(args: argparse.Namespace) -> None:
         args.checkpoint, map_location="cpu", weights_only=True
     )
     config = checkpoint["config"]
-    model = build_model(config["dataset"], dropout_p=config["dropout_p"]).to(device)
+    dataset = canonical_dataset(config["dataset"]).lower()
+    if args.indices and config.get("split_indices_source") == "generated_exploratory":
+        raise ValueError("ce checkpoint exploratoire ne peut pas être associé au manifeste officiel")
+    checkpoint_id = (
+        f"{Path(args.checkpoint).stem}@sha256:{sha256_file(args.checkpoint)[:16]}"
+    )
+    model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
 
     splits = make_splits(
-        config["dataset"],
+        dataset,
         root=args.root,
         seed=config.get("split_seed", config["seed"]),
         val_size=config["val_size"],
         calib_size=config["calib_size"],
+        indices_path=args.indices,
+        load_indices=bool(args.indices),
+        expected_indices_sha256=config.get("split_indices_sha256"),
     )
+    if (
+        len(splits["validation"]) != config["val_size"]
+        or len(splits["calibration"]) != config["calib_size"]
+    ):
+        raise ValueError("les tailles des splits ne correspondent pas au checkpoint")
     dataset = splits[args.split]
     if args.limit is not None:
         dataset = torch.utils.data.Subset(
@@ -99,10 +114,17 @@ def main(args: argparse.Namespace) -> None:
 
     result = {
         "method": "mc_dropout",
-        "dataset": config["dataset"],
+        "dataset": dataset,
         "checkpoint": str(args.checkpoint),
+        "checkpoint_id": checkpoint_id,
         "checkpoint_seed": config["seed"],
+        "split_seed": config.get("split_seed", config["seed"]),
+        "val_size": config["val_size"],
+        "calib_size": config["calib_size"],
         "split": args.split,
+        "split_indices_sha256": (
+            split_manifest_sha256(args.indices) if args.indices else None
+        ),
         "num_examples": int(len(labels)),
         "num_samples_T": args.num_samples,
         "dropout_p": config["dropout_p"],
@@ -152,6 +174,11 @@ def parse_args() -> argparse.Namespace:
         "--checkpoint", default="results/checkpoints/baseline_fashion-mnist_seed42.pt"
     )
     parser.add_argument("--root", default="data/raw")
+    parser.add_argument(
+        "--indices",
+        default=None,
+        help="manifeste officiel de splits ; obligatoire si le checkpoint en référence l'empreinte",
+    )
     parser.add_argument("--split", default="test", choices=["test", "calibration", "validation"])
     parser.add_argument("--num-samples", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=256)

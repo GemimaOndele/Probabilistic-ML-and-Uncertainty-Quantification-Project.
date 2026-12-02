@@ -2,7 +2,7 @@
 
 Missions GitHub attribuées à Elias (`eliascre`) : **#12 à #17**. Toutes les expériences ci-dessous ont été exécutées localement ; les chiffres proviennent des fichiers JSON de `results/` (aucun résultat inventé). Matériel : CPU uniquement (`torch 2.15.0+cpu`, `torchvision 0.29.2+cpu`, Python 3.15, Windows).
 
-> **Statut (30 novembre 2026) :** ces chiffres sont **exploratoires**. Les splits locaux (50 000/5 000/5 000) ne sont pas les splits 80/10/10 du protocole commun, et le dataset/checkpoint officiel de #5–#11 n'est pas encore publié. Les interfaces et les archives sont prêtes ; la recette définitive sera relancée après arbitrage. Voir [`docs/recette-archives-et-chronometrage.md`](recette-archives-et-chronometrage.md).
+> **Mise à jour (2 décembre 2026) :** l'équipe a retenu Fashion-MNIST, le split stratifié 48 000/6 000/6 000 (seed 42), le test officiel de 10 000 images, les seeds d'entraînement 42/43/44 et 30 passes MC. Les résultats chiffrés ci-dessous restent **exploratoires** : aucun manifeste ni checkpoint officiel d'Aminata n'est encore disponible sur `feature/data-baseline` dans ce checkout. La recette sera relancée après réception de ces fichiers. Voir [`docs/recette-archives-et-chronometrage.md`](recette-archives-et-chronometrage.md).
 
 ## État des missions
 
@@ -22,9 +22,9 @@ Deux datasets du sujet 5 ont été téléchargés dans `data/raw/` (ignoré par 
 - **Fashion-MNIST** : 60 000 train / 10 000 test, images 28×28 en niveaux de gris, 10 classes, licence MIT (Xiao et al., 2017).
 - **CIFAR-10** : 50 000 train / 10 000 test, images 32×32 couleur, 10 classes (Krizhevsky, 2009).
 
-Le manifeste `results/data_manifest.json` contient les effectifs, classes, forme des images, tailles et empreintes SHA-256 des archives. **Fashion-MNIST est retenu pour les expériences** : coût CPU plus faible que CIFAR-10 et subjectivité visuelle suffisante pour étudier l'incertitude (le benchmark comparatif des datasets reste la mission #5 d'Aminata). Les helpers de splits sont provisoires et doivent être remplacés par les chargeurs officiels de `feature/data-baseline` lors de l'intégration.
+Le manifeste `results/data_manifest.json` contient les effectifs, classes, forme des images, tailles et empreintes SHA-256 des archives. **Fashion-MNIST est retenu pour les expériences** : coût CPU plus faible que CIFAR-10 et subjectivité visuelle suffisante pour étudier l'incertitude. Le chargeur accepte le manifeste stratifié officiel ; celui-ci et les checkpoints communs restent à recevoir de `feature/data-baseline`.
 
-Protocole : split train officiel remélangé avec seed 42 en train (50 000) / validation (5 000) / calibration (5 000), test officiel (10 000) inchangé. Les mêmes indices sont utilisés pour le baseline, le MC Dropout et les 3 membres de l'ensemble (les seeds 43 et 44 ne changent que l'initialisation et l'ordre des minibatchs).
+Protocole des résultats historiques ci-dessous : split train remélangé avec seed 42 en train (50 000) / validation (5 000) / calibration (5 000), test officiel (10 000) inchangé. Ce découpage est désormais **supersédé** par le protocole stratifié 48 000/6 000/6 000 ; les métriques ci-dessous restent exploratoires.
 
 ## Résultats (Fashion-MNIST, split test, 10 000 images)
 
@@ -54,7 +54,7 @@ La comparaison est faite **à budget de calcul égal** : 3 membres × 10 passes 
 
 `results/figures/exemples_incertitude.png` montre 3 groupes de 5 exemples : erreurs à forte MI, bonnes prédictions à forte MI, erreurs à faible MI. `results/figures/histogramme_mi.png` compare les distributions de MI pour prédictions correctes et erronées. Le rapport JSON donne les indices exacts des exemples, leurs labels, confiances, entropies et MI.
 
-## Commandes de reproduction
+## Commandes d'expérimentation
 
 ```powershell
 # 1. Dépendances (deux étapes : index PyTorch pour les wheels CPU, puis PyPI)
@@ -64,17 +64,20 @@ python -m pip install -r requirements-probabilistic-models.txt
 # 2. Données
 python scripts/download_datasets.py
 
-# 3. Entraînement (seeds indépendantes, même split)
-python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed 42
-python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed 43 --split-seed 42
-python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed 44 --split-seed 42
+# 3. Après réception du manifeste officiel (ne pas générer un split local)
+$indices = "data/splits/fashion-mnist-split-seed42.json"
+$checkpointTemplate = "results/checkpoints/baseline_{dataset}_seed{seed}.pt"
 
-# 4. Inférence MC Dropout et visualisation
-python scripts/run_mc_dropout.py --num-samples 30 --probs results/probs_mc_fashion-mnist_test.npz
-python scripts/visualiser_incertitude.py
+# Réentraîner seulement si les checkpoints fournis ne sont pas disponibles :
+foreach ($seed in 42, 43, 44) {
+    python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed $seed --split-seed 42 --indices $indices
+}
 
-# 5. Deep Ensembles
-python scripts/run_ensembles.py --mc-samples 10
+# 4. Exports officiels par seed, puis diagnostic et figures
+python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpointTemplate --mc-passes 30
+python scripts/run_mc_dropout.py --indices $indices --checkpoint results/checkpoints/baseline_fashion-mnist_seed42.pt --num-samples 30 --output results/mc_dropout_fashion-mnist_seed42_test_official.json --probs results/probs_mc_fashion-mnist_seed42_test_official.npz
+python scripts/visualiser_incertitude.py --probs results/probs_mc_fashion-mnist_seed42_test_official.npz --figure results/figures/exemples_incertitude_official.png --histogram results/figures/histogramme_mi_official.png --report results/visualisation_incertitude_fashion-mnist_official.json
+python scripts/run_ensembles.py --indices $indices --checkpoints results/checkpoints/baseline_fashion-mnist_seed42.pt results/checkpoints/baseline_fashion-mnist_seed43.pt results/checkpoints/baseline_fashion-mnist_seed44.pt --mc-samples 10 --output results/deep_ensembles_fashion-mnist_official.json --probs results/probs_ensemble_fashion-mnist_test_official.npz --member-probs results/probs_ensemble_members_fashion-mnist_test_official.npz --mc-summary results/mc_dropout_fashion-mnist_seed42_test_official.json
 
 # 6. Tests
 python -m pytest tests -q

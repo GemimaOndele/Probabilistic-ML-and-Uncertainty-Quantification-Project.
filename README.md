@@ -2,7 +2,9 @@
 
 MSc2 IA — ECE Paris 2026–2027. Sujet 5 : classification d'images avec quantification de l'incertitude épistémique.
 
-CNN classique vs MC Dropout ; Deep Ensembles optionnels. CIFAR-10 ou Fashion-MNIST à valider. Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
+CNN classique vs MC Dropout ; Deep Ensembles optionnels. Dataset retenu :
+Fashion-MNIST, avec split stratifié 80/10/10 et test officiel séparé.
+Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
 
 ## Équipe
 - Gémima : `feature/project-integration`
@@ -19,31 +21,45 @@ ZIP avec code reproductible et rapport PDF 8–12 pages hors annexes : 5 décemb
 
 Implémentation MC Dropout, quantification de l'incertitude épistémique, visualisation et Deep Ensembles (missions #12 à #17). Le suivi des tickets et la conformité au PDF sont dans [`docs/suivi-missions.md`](docs/suivi-missions.md), le détail des résultats et les commandes de reproduction dans [`docs/compte-rendu-branche.md`](docs/compte-rendu-branche.md), la formulation probabiliste dans [`docs/formulation-probabiliste.md`](docs/formulation-probabiliste.md) et la veille dans [`docs/etat-art-bayesian-cnn.md`](docs/etat-art-bayesian-cnn.md).
 
-Démarrage rapide (CPU) :
+Démarrage rapide (CPU). Pour les expériences officielles, utiliser le
+manifeste stratifié fourni par Aminata ; ne pas régénérer les indices.
+Remplacer le chemin ci-dessous par celui du fichier transmis :
 
 ```powershell
 python -m pip install torch==2.15.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements-probabilistic-models.txt
 python scripts/download_datasets.py
-python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed 42
-python scripts/run_mc_dropout.py --num-samples 30
-python scripts/visualiser_incertitude.py
-python scripts/run_ensembles.py --mc-samples 10
+$indices = "data/splits/fashion-mnist-split-seed42.json"
+$checkpointTemplate = "results/checkpoints/baseline_{dataset}_seed{seed}.pt"
+# Copier les checkpoints d'Aminata dans le dossier ciblé, ou ajuster ce modèle de chemin.
+python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpointTemplate --mc-passes 30
+python scripts/run_mc_dropout.py --indices $indices --checkpoint results/checkpoints/baseline_fashion-mnist_seed42.pt --num-samples 30 --output results/mc_dropout_fashion-mnist_seed42_test_official.json --probs results/probs_mc_fashion-mnist_seed42_test_official.npz
+python scripts/run_ensembles.py --indices $indices --checkpoints results/checkpoints/baseline_fashion-mnist_seed42.pt results/checkpoints/baseline_fashion-mnist_seed43.pt results/checkpoints/baseline_fashion-mnist_seed44.pt --mc-samples 10 --output results/deep_ensembles_fashion-mnist_official.json --probs results/probs_ensemble_fashion-mnist_test_official.npz --member-probs results/probs_ensemble_members_fashion-mnist_test_official.npz --mc-summary results/mc_dropout_fashion-mnist_seed42_test_official.json
+python scripts/visualiser_incertitude.py --probs results/probs_mc_fashion-mnist_seed42_test_official.npz --figure results/figures/exemples_incertitude_official.png --histogram results/figures/histogramme_mi_official.png --report results/visualisation_incertitude_fashion-mnist_official.json
 python -m pytest tests -q
 ```
+
+Les checkpoints existants d'Aminata peuvent remplacer l'étape d'entraînement.
+Les scripts d'inférence vérifient le dataset, les tailles de split, la seed et,
+si elle est présente dans le checkpoint, l'empreinte SHA-256 du manifeste.
+Sans `--indices`, tout nouveau split généré est exploratoire et ne correspond
+pas au protocole stratifié officiel.
 
 Archives calibration/test par seed (identifiants stables, labels, ordre des
 classes, métadonnées et chronométrage homogène, consommables par #33/#35) :
 
 ```powershell
-python scripts/export_predictions.py --mc-passes 30
+$indices = "data/splits/fashion-mnist-split-seed42.json"
+$checkpointTemplate = "results/checkpoints/baseline_{dataset}_seed{seed}.pt"
+python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpointTemplate --mc-passes 30
 # Reprise sans écrasement après une interruption :
-python scripts/export_predictions.py --resume --mc-passes 30
+python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpointTemplate --resume --mc-passes 30
 ```
 
-Le manifeste produit est `results/predictions/fashion-mnist-exploratory/manifest.json`.
-Les splits restent **provisoires** tant que #5–#11 n'ont pas validé le dataset
-et les 80/10/10 : les chiffres Fashion-MNIST ci-dessus sont exploratoires.
+Le manifeste produit est `results/predictions/fashion-mnist-run/manifest.json`.
+Le choix du dataset et du découpage est fait ; les fichiers officiels d'Aminata
+restent à recevoir. Les anciens chiffres Fashion-MNIST ci-dessus sont
+exploratoires et ne sont pas recalculés sans ces fichiers.
 Voir [`docs/recette-archives-et-chronometrage.md`](docs/recette-archives-et-chronometrage.md)
 pour le format, les commandes de vérification et les conflits d'intégration.
 

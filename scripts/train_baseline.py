@@ -5,7 +5,7 @@ Le dropout est actif pendant l'entraînement : sans cela, l'échantillonnage à
 l'inférence ne correspondrait pas à la famille variationnelle apprise.
 
 Exemple :
-    python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed 42
+    python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed 42 --indices data/splits/fashion-mnist-split-seed42.json
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from src.data.splits import STATS, make_splits
+from src.data.splits import STATS, make_splits, split_manifest_sha256
 from src.models.cnn import build_model
 from src.utils import Timer, seed_everything, write_json
 
@@ -44,14 +44,21 @@ def train(args: argparse.Namespace) -> dict:
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+    indices_path = args.indices or f"results/splits/{args.dataset}_split{args.split_seed}.json"
     splits = make_splits(
         args.dataset,
         root=args.root,
         seed=args.split_seed,
         val_size=args.val_size,
         calib_size=args.calib_size,
-        indices_path=args.indices,
+        indices_path=indices_path,
+        load_indices=bool(args.indices),
     )
+    if (
+        len(splits["validation"]) != args.val_size
+        or len(splits["calibration"]) != args.calib_size
+    ):
+        raise ValueError("les tailles du manifeste ne correspondent pas aux arguments")
     train_set = splits["train"]
     if args.limit_train is not None:
         train_set = torch.utils.data.Subset(
@@ -92,6 +99,13 @@ def train(args: argparse.Namespace) -> dict:
         "hidden": 128,
         "val_size": args.val_size,
         "calib_size": args.calib_size,
+        "split_indices_path": str(indices_path),
+        "split_indices_source": (
+            "official_manifest" if args.indices else "generated_exploratory"
+        ),
+        "split_indices_sha256": (
+            split_manifest_sha256(indices_path) if args.indices else None
+        ),
         "limit_train": args.limit_train,
         "limit_val": args.limit_val,
         "normalization": STATS[args.dataset],
@@ -166,22 +180,23 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dropout-p", type=float, default=0.25)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--split-seed", type=int, default=42)
-    parser.add_argument("--val-size", type=int, default=5000)
-    parser.add_argument("--calib-size", type=int, default=5000)
+    parser.add_argument("--val-size", type=int, default=6000)
+    parser.add_argument("--calib-size", type=int, default=6000)
     parser.add_argument("--limit-train", type=int, default=None)
     parser.add_argument("--limit-val", type=int, default=None)
     parser.add_argument("--checkpoint", default=None)
     parser.add_argument("--history", default=None)
-    parser.add_argument("--indices", default=None)
+    parser.add_argument(
+        "--indices",
+        default=None,
+        help="manifeste officiel de splits ; sans option, génère un split exploratoire",
+    )
     args = parser.parse_args()
     args.checkpoint = args.checkpoint or (
         f"results/checkpoints/baseline_{args.dataset}_seed{args.seed}.pt"
     )
     args.history = args.history or (
         f"results/train_baseline_{args.dataset}_seed{args.seed}.json"
-    )
-    args.indices = args.indices or (
-        f"results/splits/{args.dataset}_split{args.split_seed}.json"
     )
     return args
 

@@ -1,4 +1,4 @@
-# Recette des archives par seed et chronométrage homogène (30 novembre 2026)
+# Recette des archives par seed et chronométrage homogène (2 décembre 2026)
 
 Cette note répond à la demande de revue de la PR #34 : produire des archives
 calibration/test par seed avec identifiants stables, labels, ordre des classes
@@ -6,20 +6,40 @@ et métadonnées, puis harmoniser le chronométrage. Elle prépare l'intégratio
 avec #33 (`experiment`) et #35 (`src/evaluation`) **sans fusion ni suppression
 de branche**.
 
-## Statut scientifique
+## Protocole retenu et statut scientifique
 
-Les splits utilisés restent **provisoires** (50 000 / 5 000 / 5 000 depuis le
-pool train, seed 42 ; test officiel 10 000). Le protocole commun (#33) prévoit
-80 / 10 / 10 et la validation du dataset par #5–#11 ; la branche
-`feature/data-baseline` ne contient encore aucun code publié. Les nombres
-Fashion-MNIST déjà communiqués restent donc **exploratoires** et ne doivent
-pas être présentés comme les résultats finaux. Le script accepte
-`--indices <manifeste officiel>` pour brancher les splits validés sans
-changer le format de sortie.
+L'équipe a retenu Fashion-MNIST et le split stratifié du pool train en
+48 000 / 6 000 / 6 000 (seed 42), avec le test officiel de 10 000 images
+conservé séparément. Les seeds d'entraînement sont 42, 43 et 44 ; MC Dropout
+utilise 30 passes.
+
+Au 2 décembre, `origin/feature/data-baseline` pointe encore sur `dev` et aucun
+manifeste ni checkpoint d'Aminata n'est présent dans ce checkout. Les anciens
+résultats 50 000 / 5 000 / 5 000 restent donc **exploratoires** : aucun
+résultat scientifique aligné sur le protocole retenu n'est revendiqué ici.
+Les scripts acceptent désormais `--indices <manifeste officiel>`, vérifient
+les tailles, l'ordre du test, la stratification locale et l'empreinte
+SHA-256 lorsqu'elle est enregistrée dans le checkpoint.
+
+À réception du manifeste et des checkpoints, lancer les exports sur ce
+manifeste exact (ajuster les chemins aux fichiers transmis) :
+
+```powershell
+$indices = "data/splits/fashion-mnist-split-seed42.json"
+$checkpoints = "results/checkpoints/baseline_{dataset}_seed{seed}.pt"
+python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpoints --mc-passes 30
+python scripts/run_mc_dropout.py --indices $indices --checkpoint results/checkpoints/baseline_fashion-mnist_seed42.pt --num-samples 30 --output results/mc_dropout_fashion-mnist_seed42_test_official.json --probs results/probs_mc_fashion-mnist_seed42_test_official.npz
+python scripts/run_ensembles.py --indices $indices --checkpoints results/checkpoints/baseline_fashion-mnist_seed42.pt results/checkpoints/baseline_fashion-mnist_seed43.pt results/checkpoints/baseline_fashion-mnist_seed44.pt --mc-samples 10 --output results/deep_ensembles_fashion-mnist_official.json --probs results/probs_ensemble_fashion-mnist_test_official.npz --member-probs results/probs_ensemble_members_fashion-mnist_test_official.npz --mc-summary results/mc_dropout_fashion-mnist_seed42_test_official.json
+python scripts/visualiser_incertitude.py --probs results/probs_mc_fashion-mnist_seed42_test_official.npz --figure results/figures/exemples_incertitude_official.png --histogram results/figures/histogramme_mi_official.png --report results/visualisation_incertitude_fashion-mnist_official.json
+```
+
+Sans `--indices`, le chemin legacy demeure réservé à la reproduction des
+résultats exploratoires ; il ne certifie pas la stratification du protocole
+officiel.
 
 ## Format produit
 
-`python scripts/export_predictions.py --mc-passes 30` crée un dossier neuf
+`python scripts/export_predictions.py --indices <manifeste officiel> --mc-passes 30` crée un dossier neuf
 contenant, pour chaque seed (42, 43, 44) et chaque méthode
 (`deterministic`, `mc_dropout`) :
 
@@ -45,7 +65,9 @@ reconstruits à partir de l'ensemble des paires présentes. Une paire partielle
 (archive sans métadonnées, ou l'inverse) est refusée explicitement.
 
 ```powershell
-python scripts/export_predictions.py --seeds 44 --resume --mc-passes 30
+$indices = "data/splits/fashion-mnist-split-seed42.json"
+$checkpoints = "results/checkpoints/baseline_{dataset}_seed{seed}.pt"
+python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpoints --seeds 44 --resume --mc-passes 30
 ```
 
 ## Chronométrage

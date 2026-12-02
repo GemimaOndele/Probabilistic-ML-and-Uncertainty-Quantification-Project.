@@ -7,7 +7,7 @@ MC Dropout simple avec ``T=30``. L'information mutuelle des deux méthodes est
 ainsi estimée par le même estimateur et peut être comparée directement.
 
 Exemple (3 membres × 10 passes = 30 passes, comme MC Dropout T=30) :
-    python scripts/run_ensembles.py --mc-samples 10
+    python scripts/run_ensembles.py --mc-samples 10 --indices data/splits/fashion-mnist-split-seed42.json
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from src.data.splits import make_splits
+from src.data.archives import canonical_dataset, sha256_file
+from src.data.splits import make_splits, split_manifest_sha256
 from src.models.cnn import build_model
 from src.uncertainty.decomposition import decompose_uncertainty
 from src.uncertainty.mc_dropout import predict_mc, warmup_callable
@@ -34,20 +35,53 @@ def load_member(path: str, device: torch.device) -> tuple[torch.nn.Module, dict]
     torch.serialization.add_safe_globals([type(torch.__version__)])
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     config = checkpoint["config"]
-    model = build_model(config["dataset"], dropout_p=config["dropout_p"]).to(device)
+    dataset = canonical_dataset(config["dataset"]).lower()
+    model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
-    return model, config
+    return model, {**config, "dataset": dataset}
+
+
+def mc_summary_matches(
+    summary: dict,
+    *,
+    dataset: str,
+    split: str,
+    num_examples: int,
+    total_passes: int,
+    split_seed: int,
+    val_size: int,
+    calib_size: int,
+    split_indices_sha256: str | None,
+    checkpoint_ids: dict[int, str],
+) -> bool:
+    checkpoint_seed = summary.get("checkpoint_seed")
+    return (
+        type(checkpoint_seed) is int
+        and checkpoint_seed in checkpoint_ids
+        and summary.get("dataset") == dataset
+        and summary.get("split") == split
+        and summary.get("num_examples") == num_examples
+        and summary.get("num_samples_T") == total_passes
+        and summary.get("split_seed") == split_seed
+        and summary.get("val_size") == val_size
+        and summary.get("calib_size") == calib_size
+        and summary.get("split_indices_sha256") == split_indices_sha256
+        and summary.get("checkpoint_id") == checkpoint_ids[checkpoint_seed]
+    )
 
 
 def main(args: argparse.Namespace) -> None:
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    members, configs, training_seconds = [], [], []
+    members, configs, training_seconds, checkpoint_hashes = [], [], [], []
     for path in args.checkpoints:
         model, config = load_member(path, device)
         members.append(model)
         configs.append(config)
+        checkpoint_hashes.append(
+            f"{Path(path).stem}@sha256:{sha256_file(path)[:16]}"
+        )
         history_path = Path(
             path.replace("checkpoints/baseline_", "train_baseline_").replace(".pt", ".json")
         )
@@ -57,17 +91,43 @@ def main(args: argparse.Namespace) -> None:
             )
 
     seeds = [config["seed"] for config in configs]
+    if len(set(seeds)) != len(seeds):
+        raise ValueError(f"Les seeds des membres doivent être distinctes : {seeds}")
+    datasets = {config["dataset"] for config in configs}
+    if len(datasets) != 1:
+        raise ValueError(f"Les membres n'utilisent pas le même dataset : {datasets}")
     split_seeds = {config.get("split_seed", config["seed"]) for config in configs}
     if len(split_seeds) != 1:
         raise ValueError(f"Les membres n'utilisent pas le meme split : {split_seeds}")
+    split_seed = next(iter(split_seeds))
+    if args.indices and any(
+        config.get("split_indices_source") == "generated_exploratory"
+        for config in configs
+    ):
+        raise ValueError("un checkpoint exploratoire ne peut pas être associé au manifeste officiel")
+    manifest_hashes = {config.get("split_indices_sha256") for config in configs}
+    if len(manifest_hashes) != 1:
+        raise ValueError("Les membres ne référencent pas le même manifeste de splits")
     base_config = configs[0]
+    split_indices_sha256 = (
+        split_manifest_sha256(args.indices) if args.indices else None
+    )
     splits = make_splits(
         base_config["dataset"],
         root=args.root,
-        seed=split_seeds.pop(),
+        seed=split_seed,
         val_size=base_config["val_size"],
         calib_size=base_config["calib_size"],
+        indices_path=args.indices,
+        load_indices=bool(args.indices),
+        expected_indices_sha256=base_config.get("split_indices_sha256"),
     )
+    if any(
+        len(splits["validation"]) != config["val_size"]
+        or len(splits["calibration"]) != config["calib_size"]
+        for config in configs
+    ):
+        raise ValueError("les tailles des splits ne correspondent pas aux checkpoints")
     dataset = splits[args.split]
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False)
     images = torch.cat([batch_images for batch_images, _ in loader], dim=0).to(device)
@@ -109,10 +169,15 @@ def main(args: argparse.Namespace) -> None:
         "method": "deep_ensemble_mc_dropout",
         "dataset": base_config["dataset"],
         "split": args.split,
+        "split_seed": split_seed,
+        "split_indices_sha256": split_indices_sha256,
         "num_examples": int(len(labels)),
         "num_members": len(members),
         "member_seeds": seeds,
-        "split_seed": base_config.get("split_seed", base_config["seed"]),
+        "checkpoint_ids": {
+            str(seed): checkpoint_id
+            for seed, checkpoint_id in zip(seeds, checkpoint_hashes)
+        },
         "mc_samples_per_member": args.mc_samples,
         "total_stochastic_passes": total_passes,
         "device": str(device),
@@ -137,11 +202,17 @@ def main(args: argparse.Namespace) -> None:
     mc_path = Path(args.mc_summary)
     if mc_path.exists():
         mc = json.loads(mc_path.read_text(encoding="utf-8"))
-        comparable = (
-            mc.get("dataset") == base_config["dataset"]
-            and mc.get("split") == args.split
-            and mc.get("num_examples") == len(labels)
-            and mc.get("num_samples_T") == total_passes
+        comparable = mc_summary_matches(
+            mc,
+            dataset=base_config["dataset"],
+            split=args.split,
+            num_examples=len(labels),
+            total_passes=total_passes,
+            split_seed=split_seed,
+            val_size=base_config["val_size"],
+            calib_size=base_config["calib_size"],
+            split_indices_sha256=split_indices_sha256,
+            checkpoint_ids=dict(zip(seeds, checkpoint_hashes)),
         )
         if comparable:
             result["comparaison_mc_dropout"] = {
@@ -155,7 +226,7 @@ def main(args: argparse.Namespace) -> None:
         else:
             result["comparaison_mc_dropout"] = {
                 "status": "skipped_incompatible_summary",
-                "reason": "le résumé MC doit avoir le même dataset, split, effectif et budget de passes",
+                "reason": "le résumé MC doit utiliser le même manifeste, seed de checkpoint et budget de passes",
             }
 
     write_json(args.output, result)
@@ -192,6 +263,11 @@ def parse_args() -> argparse.Namespace:
         ],
     )
     parser.add_argument("--root", default="data/raw")
+    parser.add_argument(
+        "--indices",
+        default=None,
+        help="manifeste officiel de splits ; obligatoire si les checkpoints le référencent",
+    )
     parser.add_argument("--split", default="test", choices=["test", "calibration", "validation"])
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--mc-samples", type=int, default=10)
@@ -207,7 +283,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--mc-summary",
-        default="results/mc_dropout_fashion-mnist_test.json",
+        default="results/mc_dropout_fashion-mnist_seed42_test_official.json",
         help="résumé MC à comparer uniquement s'il a le même protocole",
     )
     return parser.parse_args()

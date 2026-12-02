@@ -52,6 +52,14 @@ def select_indices(
     }
 
 
+def load_mc_archive(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
+    with np.load(path, allow_pickle=False) as archive:
+        probability_keys = [key for key in ("mc_probs", "probs_mc") if key in archive.files]
+        if len(probability_keys) != 1 or "labels" not in archive.files:
+            raise ValueError(f"archive MC invalide : {path}")
+        return archive[probability_keys[0]], archive["labels"]
+
+
 def plot_examples(
     raw_dataset,
     classes: list[str],
@@ -117,9 +125,7 @@ def plot_histogram(
 
 
 def main(args: argparse.Namespace) -> None:
-    data = np.load(args.probs)
-    probs_mc = data["probs_mc"]
-    labels = data["labels"]
+    probs_mc, labels = load_mc_archive(args.probs)
     probs_mean = probs_mc.mean(axis=0)
     predicted = probs_mean.argmax(axis=1)
     predictive_entropy = entropy(probs_mean)

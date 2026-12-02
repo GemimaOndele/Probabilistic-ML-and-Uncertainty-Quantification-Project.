@@ -2,6 +2,19 @@
 
 Ce document fait le lien entre le travail attendu sur les tickets du GitHub Project (assignés à `eliascre`, branche `feature/probabilistic-models`), les preuves produites localement, et les exigences méthodologiques obligatoires du PDF « Projet de groupe » (sujet 5).
 
+## Mise à jour du 2 décembre 2026
+
+Le protocole retenu est Fashion-MNIST stratifié en 48 000/6 000/6 000
+(seed de split 42), test officiel séparé (10 000), seeds d'entraînement
+42/43/44 et 30 passes MC. Le branchement explicite du manifeste est disponible
+dans les scripts d'entraînement et d'inférence ; les checkpoints peuvent
+enregistrer son SHA-256, qui est alors vérifié au chargement.
+
+Les tickets #14–#17 restent à **rejouer** sur le manifeste et les checkpoints
+d'Aminata avant de remplacer les preuves exploratoires : ils ne figurent pas
+encore dans la branche `feature/data-baseline` disponible à cette vérification.
+Les éléments existants ne sont donc pas présentés comme résultats finaux.
+
 ## 1. Tickets attribués à Elias
 
 | Ticket | Travail attendu (texte du ticket) | Preuve dans la branche | État |
