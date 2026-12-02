@@ -32,7 +32,7 @@ def include_sources(repo, root, ref):
         return 'integrated_checkout'
     def git(*args):
         return subprocess.check_output(['git', '-C', str(repo), *args])
-    for name in git('ls-tree', '-r', '--name-only', ref, 'src', 'tests').decode().splitlines():
+    for name in git('ls-tree', '-r', '--name-only', ref, 'src', 'tests', 'scripts').decode().splitlines():
         target = root/name
         data = git('show', f'{ref}:{name}')
         if target.exists():

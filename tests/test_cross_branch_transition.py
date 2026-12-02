@@ -57,3 +57,16 @@ def test_unknown_pin_is_not_treated_as_pending(history):
     repo,_=history
     with pytest.raises(RuntimeError,match='ancestry'):
         cross.is_integrated(repo,'0'*40)
+
+
+def test_pending_pin_includes_scripts_imported_by_tests(history,tmp_path):
+    repo,pin=history
+    git(repo,'checkout','science')
+    (repo/'scripts').mkdir()
+    (repo/'scripts/science_cli.py').write_text('value = 42\n')
+    git(repo,'add','.'); git(repo,'commit','-qm','science scripts')
+    pin=git(repo,'rev-parse','HEAD')
+    git(repo,'checkout','integration')
+    root=copy_sources(repo,tmp_path)
+    assert cross.include_sources(repo,root,pin)=='pinned_overlay'
+    assert (root/'scripts/science_cli.py').read_text()=='value = 42\n'
