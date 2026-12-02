@@ -2,7 +2,7 @@
 
 MSc2 IA — ECE Paris 2026–2027. Sujet 5 : classification d'images avec quantification de l'incertitude épistémique.
 
-CNN classique vs MC Dropout ; Deep Ensembles optionnels. CIFAR-10 ou Fashion-MNIST à valider. Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
+CNN classique vs MC Dropout ; Deep Ensembles optionnels. Fashion-MNIST retenu pour la convergence du code ; artefacts et validation scientifique collective attendus. Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
 
 ## Équipe
 - Gémima : `feature/project-integration`
@@ -35,7 +35,7 @@ Les dépendances directes sont figées ; environment.txt enregistre la résoluti
 
 Documents : [cadrage](docs/cadrage.md), [architecture](docs/architecture.md), [interfaces](docs/contrat-technique.md), [protocole](docs/protocole-experimental.md), [contrôle GitHub](docs/validation-github.md).
 
-La commande de smoke test valide l'environnement et des probabilités synthétiques ; les entraînements et résultats scientifiques restent à implémenter dans les tickets spécialisés. Dataset non validé : configs/experiment.json conserve dataset=null.
+La commande de smoke test valide l'environnement et des probabilités synthétiques ; les entraînements et résultats scientifiques restent à implémenter dans les tickets spécialisés. Dataset configuré : Fashion-MNIST ; la sélection logicielle ne valide pas les artefacts scientifiques.
 Pour les expériences futures, fixer aussi NumPy, PyTorch, CUDA et les workers de chargement ; consigner les limites de déterminisme matériel et les versions. PYTHONHASHSEED doit être défini avant le lancement si le code dépend du hash Python.
 
 
@@ -44,7 +44,7 @@ Pour les expériences futures, fixer aussi NumPy, PyTorch, CUDA et les workers d
 python -m experiment.cli validate
 python -m experiment.cli plan
 ```
-Le choix du dataset reste ouvert. La commande `plan` indique ce blocage et ne lance pas d'entraînement. Après validation du dataset et commit de la configuration, `python -m experiment.cli record --output results/run-001/manifest.json` prépare un manifeste de provenance sans inventer de résultats.
+Le dataset est désormais configuré sur Fashion-MNIST. La commande `plan` ne lance pas d'entraînement. Après contrôle des artefacts et du commit de configuration, `python -m experiment.cli record --output results/run-001/manifest.json` prépare un manifeste de provenance sans inventer de résultats.
 Voir [intégration et livraison](docs/integration-et-livraison.md) pour le raccordement des modules, les limites actuelles et la préparation du ZIP.
 
 ## Contrôler les exports entre modules

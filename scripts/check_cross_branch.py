@@ -13,8 +13,8 @@ import subprocess
 import sys
 import tempfile
 
-PINS = {'probabilistic': '050d4d2e82742bba9f27bddd98219db5cdbdec8a',
-        'evaluation': '2050847ddfeb67b111553d37f28be588871aa6f3'}
+PINS = {'probabilistic': 'd78a1e8531ca638c750c983fbed00504559a6c42',
+        'evaluation': '1909caa87625c13983efc696527180343f91219e'}
 
 
 def is_integrated(repo, ref):

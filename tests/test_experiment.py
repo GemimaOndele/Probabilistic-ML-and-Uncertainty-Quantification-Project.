@@ -13,6 +13,7 @@ def config():
 
 
 def test_pending_dataset_is_valid_but_cannot_record(config, tmp_path):
+    config["dataset"] = None
     assert make_plan(config)["status"] == "blocked_dataset"
     with pytest.raises(ValueError, match="dataset pending"):
         record_manifest(config, tmp_path / "run.json", tmp_path)
@@ -30,6 +31,12 @@ def test_invalid_config(config, field, value):
     config[field] = value
     with pytest.raises(ValueError):
         validate_config(config)
+
+
+def test_selected_config_is_ready_to_prepare(config):
+    assert config["dataset"] == "Fashion-MNIST"
+    assert validate_config(config, require_dataset=True) == config
+    assert config["dataset_status"] == "selected_pending_artifact_and_team_review_issue_5"
 
 
 def test_plan_pairs_methods_without_execution(config):
