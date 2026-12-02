@@ -21,6 +21,10 @@ ZIP avec code reproductible et rapport PDF 8–12 pages hors annexes : 5 décemb
 
 Implémentation MC Dropout, quantification de l'incertitude épistémique, visualisation et Deep Ensembles (missions #12 à #17). Le suivi des tickets et la conformité au PDF sont dans [`docs/suivi-missions.md`](docs/suivi-missions.md), le détail des résultats et les commandes de reproduction dans [`docs/compte-rendu-branche.md`](docs/compte-rendu-branche.md), la formulation probabiliste dans [`docs/formulation-probabiliste.md`](docs/formulation-probabiliste.md) et la veille dans [`docs/etat-art-bayesian-cnn.md`](docs/etat-art-bayesian-cnn.md).
 
+Le support de prise de parole d'Elias (trois slides, notes orales et tableau de
+résultats à compléter après les expériences officielles) est dans
+[`docs/soutenance-contribution-elias.md`](docs/soutenance-contribution-elias.md).
+
 Démarrage rapide (CPU). Pour les expériences officielles, utiliser le
 manifeste stratifié fourni par Aminata ; ne pas régénérer les indices.
 Remplacer le chemin ci-dessous par celui du fichier transmis :

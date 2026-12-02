@@ -14,6 +14,9 @@ Les tickets #14–#17 restent à **rejouer** sur le manifeste et les checkpoints
 d'Aminata avant de remplacer les preuves exploratoires : ils ne figurent pas
 encore dans la branche `feature/data-baseline` disponible à cette vérification.
 Les éléments existants ne sont donc pas présentés comme résultats finaux.
+Le support oral d'Elias est préparé dans
+[`soutenance-contribution-elias.md`](soutenance-contribution-elias.md) ; ses
+tableaux et figures restent à compléter après les expériences communes.
 
 ## 1. Tickets attribués à Elias
 
