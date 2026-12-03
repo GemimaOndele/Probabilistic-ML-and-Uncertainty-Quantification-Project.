@@ -1,6 +1,6 @@
 """Test a temporary combination of pinned source files without merging branches.
 
-Requires local git objects for the two revisions (git fetch origin first).
+Requires local git objects for the pinned revisions (git fetch origin first).
 Uses the current working tree for integration changes, ignores bulky results,
 and leaves all local/remote branches untouched. No data is downloaded.
 """
@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 
+BASELINE_PIN = '67b226b5257a85038945bc604be9961af7da0b23'
 PINS = {'probabilistic': 'd78a1e8531ca638c750c983fbed00504559a6c42',
         'evaluation': '1909caa87625c13983efc696527180343f91219e'}
 
@@ -55,21 +56,44 @@ def main():
     repo = Path(__file__).resolve().parents[1]
     def git(*cmd):
         return subprocess.check_output(['git', '-C', str(repo), *cmd], text=True).strip()
-    with tempfile.TemporaryDirectory(prefix='pml-cross-branch-') as temp:
-        root = Path(temp)
+    def copy_checkout(root):
         for folder in ('src', 'tests', 'scripts'):
             shutil.copytree(repo/folder, root/folder, ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copytree(repo/'configs', root/'configs')
+        return root
+
+    with tempfile.TemporaryDirectory(prefix='pml-cross-branch-') as temp:
+        root = copy_checkout(Path(temp))
         modes = {name: include_sources(repo, root, ref) for name, ref in PINS.items()}
+        # Cross-contract test uses the real #36 dataset module, not a second CNN at the same path.
+        for source, target in [('src/data/aminata_dataset.py','src/data/aminata_dataset.py'),
+                               ('src/models/cnn.py','src/models/aminata_legacy_cnn.py')]:
+            destination = root/target
+            data = subprocess.check_output(['git','-C',str(repo),'show',f'{BASELINE_PIN}:{source}'])
+            if destination.exists() and destination.read_bytes() != data:
+                raise RuntimeError(f'Unexpected baseline contract overlap: {target}')
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(data)
         env = {**os.environ, 'PYTHONPATH': os.pathsep.join((str(root), str(root/'src'))),
                'OMP_NUM_THREADS':'1', 'MKL_NUM_THREADS':'1'}
         # The supplementary integration case has a nonstandard filename to avoid
         # collecting it in #33 before the scientific modules have been merged.
-        command = [sys.executable, '-m', 'pytest', '-q', 'tests', '-o', 'python_files=test_*.py cross_branch_check.py']
+        command = [sys.executable, '-m', 'pytest', '-q', 'tests', '-o', 'python_files=test_*.py cross_branch_check.py baseline_contract_check.py']
         run = subprocess.run(command, cwd=root, env=env, text=True, capture_output=True)
         print(run.stdout, end=''); print(run.stderr, end='', file=sys.stderr)
-        summary = {'schema_version':1, 'status':'passed' if run.returncode == 0 else 'failed',
-                   'scientific_results':False, 'source_revisions':PINS, 'source_modes':modes,
+        with tempfile.TemporaryDirectory(prefix='pml-baseline-') as baseline_temp:
+            baseline_root = copy_checkout(Path(baseline_temp))
+            baseline_mode = include_sources(repo, baseline_root, BASELINE_PIN)
+            include_sources(repo, baseline_root, PINS['evaluation'])
+            baseline_env = {**env, 'PYTHONPATH': os.pathsep.join((str(baseline_root), str(baseline_root/'src')))}
+            baseline_run = subprocess.run([sys.executable,'-m','pytest','-q','tests'],
+                                          cwd=baseline_root, env=baseline_env, text=True, capture_output=True)
+            print(baseline_run.stdout, end=''); print(baseline_run.stderr, end='', file=sys.stderr)
+        passed = run.returncode == 0 and baseline_run.returncode == 0
+        summary = {'schema_version':1, 'status':'passed' if passed else 'failed',
+                   'scientific_results':False, 'source_revisions':{**PINS,'baseline':BASELINE_PIN}, 'source_modes':{**modes,'baseline':baseline_mode},
+                   'architecture_status':'separate_cnn_implementations_full_joint_merge_blocked_pending_team_choice',
+                   'baseline_pytest_output':baseline_run.stdout,
                    'integration_base_commit':git('rev-parse', 'HEAD'),
                    'working_tree_dirty':bool(git('status', '--porcelain')),
                    'pytest_output':run.stdout, 'python':sys.version.split()[0]}
@@ -77,7 +101,7 @@ def main():
             output=Path(args.output); output.parent.mkdir(parents=True, exist_ok=True)
             with output.open('x', encoding='utf-8') as handle:
                 json.dump(summary, handle, indent=2); handle.write('\n')
-        return run.returncode
+        return 0 if passed else 1
 
 
 if __name__ == '__main__':

@@ -4,7 +4,9 @@ import hashlib
 import re
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import os
+import tempfile
 import statistics
 import numpy as np
 from .artifacts import read_predictions, validate_pair
@@ -13,6 +15,17 @@ from .evaluate import evaluate_archives
 
 METHODS = ("deterministic", "mc_dropout")
 METRICS = ("accuracy", "nll", "brier", "ece")
+
+def confined_path(directory, value):
+    relative = Path(value)
+    windows = PureWindowsPath(value)
+    if relative.is_absolute() or windows.drive or windows.root or ".." in relative.parts or ".." in windows.parts:
+        raise ValueError("archive path must stay inside manifest directory")
+    root = directory.resolve()
+    target = (root / relative).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise ValueError("archive path must reference a file inside manifest directory")
+    return target
 
 def prepare(config, manifest_path):
     validate_config(config, require_dataset=True)
@@ -31,7 +44,7 @@ def prepare(config, manifest_path):
     for run in manifest["runs"]:
         if not isinstance(run, dict) or any(not isinstance(run.get(k), str) or not run[k] for k in ("calibration", "test", "metadata")):
             raise ValueError("each run requires calibration, test, metadata paths")
-        paths = {k: (manifest_path.parent / run[k]).resolve() for k in ("calibration", "test", "metadata")}
+        paths = {k: confined_path(manifest_path.parent, run[k]) for k in ("calibration", "test", "metadata")}
         meta = json.loads(paths["metadata"].read_text(encoding="utf-8"))
         if not isinstance(meta, dict) or type(meta.get("training_seed")) is not int:
             raise ValueError("invalid run metadata")
@@ -165,23 +178,31 @@ def run_batch(config, manifest, output, timing_path=None):
         timing_summary = summarize_timing(json.loads(Path(timing_path).read_text(encoding="utf-8")), config, jobs)
         timing_summary["source_sha256"] = hashlib.sha256(Path(timing_path).read_bytes()).hexdigest()
     output = Path(output)
-    output.mkdir(parents=True, exist_ok=False)
-    rows = {}
-    for key, paths in jobs:
-        rows[key] = evaluate_archives(paths["calibration"], paths["test"], paths["metadata"],
-                                     output / f"seed-{key[0]}-{key[1]}")
-    source_manifest = json.loads(Path(manifest).read_text(encoding="utf-8"))
-    report = {"scientific_status": "not_validated", "source_manifest_status": source_manifest.get("status", "unspecified"),
-              "schema_version":1, "status":"complete_archive_evaluation", "dataset":config["dataset"],
-              "seeds":config["training_seeds"], "runs":len(rows),
-              "summary":summarize(rows,config["training_seeds"]),
-              "uncertainty":summarize_uncertainty(rows,config["training_seeds"]), "timing":timing_summary,
-              "limitations":["Archive evaluation only; optional timing summary is producer-reported, not measured here.",
-                             "IDs, checkpoint declarations and supplied archive hashes checked; not independently authenticated.",
-                             "Dataset approval and scientific interpretation require team review."]}
-    with (output/"summary.json").open("x", encoding="utf-8") as handle:
-        json.dump(report,handle,indent=2,allow_nan=False)
-        handle.write("\n")
+    if os.path.lexists(output):
+        raise FileExistsError(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".pml-batch-", dir=output.parent) as temp:
+        staging = Path(temp) / "complete"
+        staging.mkdir()
+        rows = {}
+        for key, paths in jobs:
+            rows[key] = evaluate_archives(paths["calibration"], paths["test"], paths["metadata"],
+                                         staging / f"seed-{key[0]}-{key[1]}")
+        source_manifest = json.loads(Path(manifest).read_text(encoding="utf-8"))
+        report = {"scientific_status": "not_validated", "source_manifest_status": source_manifest.get("status", "unspecified"),
+                  "schema_version":1, "status":"complete_archive_evaluation", "dataset":config["dataset"],
+                  "seeds":config["training_seeds"], "runs":len(rows),
+                  "summary":summarize(rows,config["training_seeds"]),
+                  "uncertainty":summarize_uncertainty(rows,config["training_seeds"]), "timing":timing_summary,
+                  "limitations":["Archive evaluation only; optional timing summary is producer-reported, not measured here.",
+                                 "IDs, checkpoint declarations and supplied archive hashes checked; not independently authenticated.",
+                                 "Dataset approval and scientific interpretation require team review."]}
+        with (staging/"summary.json").open("x", encoding="utf-8") as handle:
+            json.dump(report,handle,indent=2,allow_nan=False)
+            handle.write("\n")
+        if os.path.lexists(output):
+            raise FileExistsError(output)
+        staging.rename(output)
     return report
 
 def main(argv=None):

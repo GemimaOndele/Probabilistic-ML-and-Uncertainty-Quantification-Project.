@@ -126,3 +126,41 @@ def test_timing_validation_and_pairing(tmp_path):
     timing["43"]["test"]["mc_dropout"]["stochastic_passes"]=3
     with pytest.raises(ValueError,match="protocol"):
         batch.summarize_timing(timing,cfg,jobs)
+
+
+@pytest.mark.parametrize("kind", ["parent", "absolute", "symlink"])
+def test_archive_paths_confined(tmp_path, kind):
+    folder = tmp_path / "manifest"; folder.mkdir()
+    cfg,path,runs = fixture(folder)
+    outside = tmp_path / "outside.json"
+    outside.write_bytes((folder/runs[0]["metadata"]).read_bytes())
+    if kind == "parent":
+        runs[0]["metadata"] = "../outside.json"
+    elif kind == "absolute":
+        runs[0]["metadata"] = str(outside)
+    else:
+        (folder/"link.json").symlink_to(outside)
+        runs[0]["metadata"] = "link.json"
+    path.write_text(json.dumps({"schema_version":1,"runs":runs}))
+    with pytest.raises(ValueError,match="inside manifest"):
+        batch.prepare(cfg,path)
+
+def test_failed_batch_is_not_published_and_can_retry(tmp_path, monkeypatch):
+    cfg,path,runs = fixture(tmp_path)
+    output = tmp_path/"out"
+    calls = []
+    def evaluate(cal,test,meta,target):
+        target.mkdir()
+        (target/"partial.txt").write_text("test")
+        calls.append(target)
+        if len(calls)==2:
+            raise RuntimeError("injected failure")
+        return {k:{m:.8 for m in batch.METRICS} for k in ("test_raw","test_calibrated")}
+    monkeypatch.setattr(batch,"evaluate_archives",evaluate)
+    with pytest.raises(RuntimeError,match="injected"):
+        batch.run_batch(cfg,path,output)
+    assert not output.exists()
+    assert not list(tmp_path.glob(".pml-batch-*"))
+    assert batch.run_batch(cfg,path,output)["runs"]==4
+    assert (output/"summary.json").is_file()
+    assert not list(tmp_path.glob(".pml-batch-*"))

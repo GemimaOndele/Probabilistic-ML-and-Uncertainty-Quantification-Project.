@@ -14,3 +14,9 @@ build/
 dist/
 results/*
 !results/.gitkeep
+!results/final/
+results/final/*
+!results/final/*.json
+!results/final/*.csv
+!results/final/*.png
+!results/final/*.md
