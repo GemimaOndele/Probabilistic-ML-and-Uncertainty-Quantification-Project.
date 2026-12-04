@@ -1,1 +1,1 @@
-"""Module interface; scientific implementation tracked separately."""
+"""Utilitaires de données (temporaires en attendant l'intégration de feature/data-baseline)."""
