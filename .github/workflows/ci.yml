@@ -14,8 +14,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install pytest
-      - run: if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
-      - run: python -m compileall -q .
-      - run: |
-          if [ -d tests ]; then python -m pytest tests; else echo 'Tests applicatifs non encore disponibles'; fi
+      - name: Install shared CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.5.1+cpu torchvision==0.20.1+cpu --index-url https://download.pytorch.org/whl/cpu
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          if [ -f requirements-probabilistic-models.txt ]; then python -m pip install -r requirements-probabilistic-models.txt; fi
+      - name: Compile
+        run: python -m compileall -q src scripts tests
+      - name: Test
+        run: python -m pytest tests -q
