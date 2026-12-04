@@ -49,6 +49,15 @@ si elle est présente dans le checkpoint, l'empreinte SHA-256 du manifeste.
 Sans `--indices`, tout nouveau split généré est exploratoire et ne correspond
 pas au protocole stratifié officiel.
 
+Le pipeline accepte maintenant les métadonnées de checkpoint de la branche
+Aminata (`dataset_metadata.split_sizes` et
+`dataset_metadata.split_manifest_sha256`) et charge les poids de `SimpleCNN`
+en mode strict. Utiliser le manifeste
+`results/splits/aminata_fashion-mnist_80-10-10_seed42.json` et le modèle
+`results/checkpoints/baseline_aminata_fashion-mnist_seed{seed}.pt`.
+Le chargement du checkpoint seed 42 réel reste à vérifier dès réception de
+l'artefact : il n'est pas inclus dans le dépôt ni dans l'archive OneDrive.
+
 Archives calibration/test par seed (identifiants stables, labels, ordre des
 classes, métadonnées et chronométrage homogène, consommables par #33/#35) :
 
