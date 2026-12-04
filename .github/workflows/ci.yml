@@ -26,7 +26,7 @@ jobs:
       - run: python -m pytest
       - run: python scripts/check_environment.py
       - name: Fetch pinned scientific sources (read-only)
-        run: git fetch --no-tags https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project..git 9023e03fcc9c9027f955a318ad46013bd2d62694 1909caa87625c13983efc696527180343f91219e 8da469740d445ecb728f33fa95fae9bf8e31ce39
+        run: git fetch --no-tags https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project..git 7337c34acf3c644f8fd40c53241edfcd06810015 1909caa87625c13983efc696527180343f91219e 8da469740d445ecb728f33fa95fae9bf8e31ce39 67b226b5257a85038945bc604be9961af7da0b23
       - name: Test combined modules using integrated code when available
         run: python scripts/check_cross_branch.py --output results/integration-check.json
       - name: Generate the offline synthetic demonstration

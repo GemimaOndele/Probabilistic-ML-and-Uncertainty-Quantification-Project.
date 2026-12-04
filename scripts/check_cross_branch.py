@@ -14,7 +14,8 @@ import sys
 import tempfile
 
 BASELINE_PIN = '8da469740d445ecb728f33fa95fae9bf8e31ce39'
-PINS = {'probabilistic': '9023e03fcc9c9027f955a318ad46013bd2d62694',
+HISTORICAL_BASELINE_PIN = '67b226b5257a85038945bc604be9961af7da0b23'
+PINS = {'probabilistic': '7337c34acf3c644f8fd40c53241edfcd06810015',
         'evaluation': '1909caa87625c13983efc696527180343f91219e'}
 
 
@@ -74,6 +75,11 @@ def main():
                 raise RuntimeError(f'Unexpected baseline contract overlap: {target}')
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(data)
+        historical_model = root/'src/models/aminata_historical_cnn.py'
+        historical_source = subprocess.check_output(['git','-C',str(repo),'show',f'{HISTORICAL_BASELINE_PIN}:src/models/cnn.py'])
+        if historical_model.exists() and historical_model.read_bytes() != historical_source:
+            raise RuntimeError('Unexpected historical baseline overlap')
+        historical_model.write_bytes(historical_source)
         env = {**os.environ, 'PYTHONPATH': os.pathsep.join((str(root), str(root/'src'))),
                'OMP_NUM_THREADS':'1', 'MKL_NUM_THREADS':'1'}
         # The supplementary integration case has a nonstandard filename to avoid
@@ -91,7 +97,7 @@ def main():
             print(baseline_run.stdout, end=''); print(baseline_run.stderr, end='', file=sys.stderr)
         passed = run.returncode == 0 and baseline_run.returncode == 0
         summary = {'schema_version':1, 'status':'passed' if passed else 'failed',
-                   'scientific_results':False, 'source_revisions':{**PINS,'baseline':BASELINE_PIN}, 'source_modes':{**modes,'baseline':baseline_mode},
+                   'scientific_results':False, 'source_revisions':{**PINS,'baseline':BASELINE_PIN,'historical_baseline':HISTORICAL_BASELINE_PIN}, 'source_modes':{**modes,'baseline':baseline_mode},
                    'architecture_status':'shared_simplecnn_architecture; strict_checkpoint_load_still_requires_real_seed42_artifact',
                    'baseline_pytest_output':baseline_run.stdout,
                    'integration_base_commit':git('rev-parse', 'HEAD'),

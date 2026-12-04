@@ -8,6 +8,7 @@ from src.data.aminata_dataset import build_datasets, manifest_sha256
 from src.data.splits import make_splits
 from src.models.cnn import build_model
 from src.models.aminata_baseline_cnn import build_model as baseline_model
+from src.models.aminata_historical_cnn import build_model as historical_model
 from experiment.preflight import load_indices, check_targets
 
 def test_baseline_manifest_to_probabilistic_and_preflight(tmp_path,monkeypatch):
@@ -29,3 +30,18 @@ def test_baseline_manifest_to_probabilistic_and_preflight(tmp_path,monkeypatch):
     common=build_model("fashion-mnist")
     common.load_state_dict(build_model("fashion-mnist").state_dict(),strict=True)
     common.load_state_dict(baseline_model("fashion-mnist").state_dict(), strict=True)
+
+
+def test_original_seed42_architecture_strict_contract():
+    # Synthetic weights from the pre-harmonisation source, not the real checkpoint.
+    historical = historical_model("fashion-mnist").eval()
+    shared = build_model("fashion-mnist").eval()
+    shared.load_state_dict(historical.state_dict(), strict=True)
+    x = torch.randn(4,1,28,28)
+    with torch.no_grad():
+        torch.testing.assert_close(shared(x), historical(x))
+    # Keep the guard against actually incompatible tensors.
+    invalid = historical.state_dict()
+    invalid["classifier.1.weight"] = invalid["classifier.1.weight"][:, :-1]
+    with pytest.raises(RuntimeError):
+        shared.load_state_dict(invalid, strict=True)
