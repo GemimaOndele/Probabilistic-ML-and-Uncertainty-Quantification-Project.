@@ -85,11 +85,12 @@ def main(args: argparse.Namespace) -> None:
             f"{Path(path).stem}@sha256:{sha256_file(path)[:16]}"
         )
         checkpoint_path = Path(path)
+        results_dir = checkpoint_path.parent.parent
         history_candidates = (
-            checkpoint_path.with_name(
+            results_dir / (
                 checkpoint_path.stem.replace("baseline_aminata_", "aminata_train_") + ".json"
             ),
-            checkpoint_path.with_name(
+            results_dir / (
                 checkpoint_path.stem.replace("baseline_", "train_baseline_") + ".json"
             ),
         )
