@@ -13,8 +13,8 @@ import subprocess
 import sys
 import tempfile
 
-BASELINE_PIN = '67b226b5257a85038945bc604be9961af7da0b23'
-PINS = {'probabilistic': 'd78a1e8531ca638c750c983fbed00504559a6c42',
+BASELINE_PIN = '8da469740d445ecb728f33fa95fae9bf8e31ce39'
+PINS = {'probabilistic': '9023e03fcc9c9027f955a318ad46013bd2d62694',
         'evaluation': '1909caa87625c13983efc696527180343f91219e'}
 
 
@@ -92,7 +92,7 @@ def main():
         passed = run.returncode == 0 and baseline_run.returncode == 0
         summary = {'schema_version':1, 'status':'passed' if passed else 'failed',
                    'scientific_results':False, 'source_revisions':{**PINS,'baseline':BASELINE_PIN}, 'source_modes':{**modes,'baseline':baseline_mode},
-                   'architecture_status':'separate_cnn_implementations_full_joint_merge_blocked_pending_team_choice',
+                   'architecture_status':'shared_simplecnn_architecture; strict_checkpoint_load_still_requires_real_seed42_artifact',
                    'baseline_pytest_output':baseline_run.stdout,
                    'integration_base_commit':git('rev-parse', 'HEAD'),
                    'working_tree_dirty':bool(git('status', '--porcelain')),
