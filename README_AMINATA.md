@@ -39,6 +39,8 @@ results/
 - Pillow 12.1.0
 - Pytest 9.2.0
 
+Ces versions décrivent l'environnement de l'exécution initiale. La CI commune utilise Python 3.11, PyTorch 2.5.1, torchvision 0.20.1 et les dépendances épinglées dans `requirements.txt`.
+
 Installation des dépendances :
 
 ```powershell
@@ -87,7 +89,7 @@ La partie classification comprend :
 - Un Dropout de 0,25.
 - Une couche de sortie de 10 neurones.
 
-Le modèle retourne des logits pour les dix classes.
+Un `AdaptiveAvgPool2d(7, 7)` sans paramètre garde une tête de classification commune aux entrées Fashion-MNIST et CIFAR-10. Le modèle retourne des logits pour les dix classes. La branche probabiliste utilise exactement cette même architecture ; pour MC Dropout, seule la couche Dropout du classifieur est réactivée à l'inférence.
 
 ## 7. Entraînement
 
@@ -166,6 +168,6 @@ Ils sont regroupés dans `results/livrables_aminata/` pour le partage avec l'éq
 
 ## 11. Remarque sur les expériences supplémentaires
 
-Les expériences avec les seeds 43 et 44 restent à réaliser après validation de l'architecture commune avec l'équipe.
+L'architecture commune `SimpleCNN` et son interface MC Dropout sont maintenant alignées dans les branches baseline et probabiliste. Les expériences avec les seeds 43 et 44 restent à exécuter avec les mêmes hyperparamètres (10 époques, batch size 128, Adam, learning rate 0,001, weight decay 0,0001, dropout 0,25) et le manifeste officiel seed 42.
 
-Les résultats de la baseline seed 42 doivent être conservés comme référence et ne doivent pas être remplacés sans accord du groupe.
+Le checkpoint et les résultats de la baseline seed 42 doivent être conservés comme référence et ne doivent pas être remplacés sans accord du groupe. Les résultats historiques de la branche probabiliste, produits avec l'ancienne architecture et trois époques, restent exploratoires et ne sont pas comparables au protocole commun.
