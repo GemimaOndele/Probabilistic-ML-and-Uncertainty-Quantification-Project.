@@ -39,7 +39,7 @@ def load_member(path: str, device: torch.device) -> tuple[torch.nn.Module, dict]
     protocol = checkpoint_split_protocol(checkpoint)
     dataset = canonical_dataset(config["dataset"]).lower()
     model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
+    model.load_state_dict(checkpoint["model_state_dict"], strict=True)
     model.eval()
     return model, {**config, "dataset": dataset, "_split_protocol": protocol}
 
@@ -84,13 +84,21 @@ def main(args: argparse.Namespace) -> None:
         checkpoint_hashes.append(
             f"{Path(path).stem}@sha256:{sha256_file(path)[:16]}"
         )
-        history_path = Path(
-            path.replace("checkpoints/baseline_", "train_baseline_").replace(".pt", ".json")
+        checkpoint_path = Path(path)
+        history_candidates = (
+            checkpoint_path.with_name(
+                checkpoint_path.stem.replace("baseline_aminata_", "aminata_train_") + ".json"
+            ),
+            checkpoint_path.with_name(
+                checkpoint_path.stem.replace("baseline_", "train_baseline_") + ".json"
+            ),
         )
-        if history_path.exists():
-            training_seconds.append(
-                json.loads(history_path.read_text(encoding="utf-8"))["train_seconds"]
-            )
+        history_path = next((candidate for candidate in history_candidates if candidate.exists()), None)
+        if history_path is not None:
+            history = json.loads(history_path.read_text(encoding="utf-8"))
+            elapsed = history.get("train_seconds", history.get("training_seconds"))
+            if elapsed is not None:
+                training_seconds.append(float(elapsed))
 
     seeds = [config["seed"] for config in configs]
     if len(set(seeds)) != len(seeds):
