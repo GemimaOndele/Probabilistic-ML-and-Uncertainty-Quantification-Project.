@@ -53,7 +53,7 @@ def main(args: argparse.Namespace) -> None:
         f"{Path(args.checkpoint).stem}@sha256:{sha256_file(args.checkpoint)[:16]}"
     )
     model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
+    model.load_state_dict(checkpoint["model_state_dict"], strict=True)
 
     splits = make_splits(
         dataset,
