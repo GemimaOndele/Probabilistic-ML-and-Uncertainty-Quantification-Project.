@@ -187,7 +187,7 @@ def main(args: argparse.Namespace) -> None:
         config = checkpoint["config"]
         checkpoint_id = f"{checkpoint_path.stem}@sha256:{sha256_file(checkpoint_path)[:16]}"
         model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
-        model.load_state_dict(checkpoint["model_state_dict"])
+        model.load_state_dict(checkpoint["model_state_dict"], strict=True)
         model.eval()
         created = False
 
