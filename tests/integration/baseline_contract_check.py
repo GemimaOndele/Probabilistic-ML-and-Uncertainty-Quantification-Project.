@@ -7,7 +7,7 @@ from torchvision import datasets
 from src.data.aminata_dataset import build_datasets, manifest_sha256
 from src.data.splits import make_splits
 from src.models.cnn import build_model
-from src.models.aminata_legacy_cnn import build_model as legacy_model
+from src.models.aminata_baseline_cnn import build_model as baseline_model
 from experiment.preflight import load_indices, check_targets
 
 def test_baseline_manifest_to_probabilistic_and_preflight(tmp_path,monkeypatch):
@@ -28,5 +28,4 @@ def test_baseline_manifest_to_probabilistic_and_preflight(tmp_path,monkeypatch):
         assert consumed[name].indices==produced[name].indices
     common=build_model("fashion-mnist")
     common.load_state_dict(build_model("fashion-mnist").state_dict(),strict=True)
-    with pytest.raises(RuntimeError):
-        common.load_state_dict(legacy_model("fashion-mnist").state_dict(),strict=True)
+    common.load_state_dict(baseline_model("fashion-mnist").state_dict(), strict=True)
