@@ -5,20 +5,20 @@ Sujet 5 : classification d’images avec quantification de l’incertitude épis
 Gémima ONDELE POUROU · Yaye Aminata DIAGNE · Elias CREMNITER · Omar KRARTI  
 Rendu : 5 décembre 2026 — Soutenance : 7 décembre 2026
 
-**Statut : brouillon scientifique, non destiné au dépôt officiel.** Les résultats exploratoires sont distincts des résultats finaux. Objectif éditorial : 10 pages de corps de rapport, références comprises si possible, hors annexes. Pagination à contrôler sur le PDF exporté.
+**Statut : brouillon scientifique, non destiné au dépôt officiel (mise à jour du 4 décembre 2026).** Les résultats exploratoires sont distincts des résultats baseline disponibles et des résultats probabilistes finaux, qui restent à consolider. Objectif éditorial : 8 à 12 pages hors annexes, conformément aux consignes. Pagination à contrôler sur le PDF exporté.
 
 ## 1. Introduction et problématique (1 page)
 Les réseaux de classification fournissent une distribution de probabilités sur les classes, mais une confiance élevée ne garantit pas une prédiction correcte. Nous étudions si le Monte Carlo Dropout apporte une information supplémentaire sur les erreurs et les entrées décalées, à architecture et checkpoint identiques. Nous distinguons exactitude, calibration et capacité de détection. Le coût supplémentaire de l’inférence stochastique est également évalué. Nos hypothèses sont testables et ne présupposent pas une amélioration.
 
 ## 2. Données et protocole (1 page) — Aminata
-Fashion-MNIST est configuré pour le protocole commun ; les artefacts et la validation scientifique restent à vérifier au ticket #5. Décrire source, licence, classes, exemples, normalisation et transformations. Publier le manifeste d’identifiants et les tailles exactes des splits.
-Le protocole proposé prévoit un découpage 80/10/10 du pool d’entraînement avec seed 42 et test officiel préservé. L’essai exploratoire d’Elias utilisait 50 000/5 000/5 000 sur Fashion-MNIST : ce découpage diffère du protocole proposé (48 000/6 000/6 000 sur 60 000 images). Harmoniser explicitement avant expériences finales ; ne pas combiner des résultats incompatibles. Aucun réglage à partir du test.
+Fashion-MNIST est le dataset configuré pour le protocole commun. Le pool officiel d'entraînement (60 000 images) est réparti de manière stratifiée en 48 000 images d'entraînement, 6 000 de validation et 6 000 de calibration ; le test officiel contient 10 000 images et reste séparé. La seed de split est 42. Les artefacts de la seed 42 (checkpoint, historique, métriques test et manifeste original) restent à transmettre et à vérifier. Décrire dans la version finale la source, la licence, les classes, la normalisation et les transformations à partir des fichiers et références validés. Aucun réglage ne doit être effectué à partir du test.
+L'essai exploratoire antérieur d'Elias utilisait 50 000/5 000/5 000 : ses résultats ne doivent pas être agrégés avec ceux du protocole commun 48 000/6 000/6 000.
 
 ## 3. Modélisation probabiliste (2 pages) — Elias, Aminata
-Présenter l’architecture CNN, les couches dropout, la vraisemblance catégorielle et l’optimisation de l’entropie croisée. Décrire la distribution prédictive approximée par la moyenne des T probabilités softmax issues des masques dropout, et non par le softmax des logits moyens. Pour le MC Dropout, conserver BatchNorm en mode évaluation et activer uniquement dropout. Distinguer entropie prédictive, entropie attendue et information mutuelle ; cette dernière estime une composante épistémique sous les hypothèses du modèle. Présenter les Deep Ensembles si le protocole et le coût permettent une comparaison équitable. Compléter avec les références scientifiques vérifiées et les détails de l’architecture finale.
+L'architecture commune retenue dans les dernières révisions est SimpleCNN : deux convolutions (32 et 64 filtres), ReLU et MaxPooling, puis une tête dense de 128 neurones avec Dropout (p=0,25) et une sortie de 10 logits. Le modèle est partagé par la baseline déterministe, MC Dropout et les membres éventuels des Deep Ensembles. En mode MC, seul le Dropout de la tête est réactivé ; les autres modules restent en mode évaluation. Les expériences de référence utilisent T=30 passes. Décrire la vraisemblance catégorielle et l'optimisation par entropie croisée. La prédiction MC est la moyenne des probabilités softmax obtenues à chaque passe, et non le softmax de logits moyens. Distinguer entropie prédictive, entropie attendue et information mutuelle ; cette dernière estime une composante épistémique sous les hypothèses du modèle. Les Deep Ensembles ne doivent être rapportés que si leurs checkpoints et leur protocole sont comparables.
 
 ## 4. Architecture et reproductibilité (1 page) — Gémima
-L’organisation sépare données, modèles, incertitude, évaluation et orchestration. Les identifiants stables relient les images, labels et prédictions. Les sorties déterministes [N,K] et stochastiques [T,N,K] sont validées avant calcul des métriques. Les manifestes conservent configuration, seed, commit, identifiant du checkpoint et empreintes des fichiers. Les tests de contrat contrôlent notamment les dimensions, les probabilités et la séparation calibration/test. Les PR regroupées convergent vers dev avant validation de main. Les tests synthétiques vérifient le logiciel, non sa performance scientifique. Voir rapport-contribution-integration.md pour le texte détaillé.
+L'organisation du dépôt sépare les contributions données/CNN, modèles probabilistes, évaluation/robustesse et intégration. GitHub Projects centralise 32 tickets et six vues de suivi. Les contrats relient logits [N,K], probabilités déterministes [N,K] et probabilités MC [T,N,K] aux identifiants stables, labels, classes et checkpoints. Les contrôles vérifient les dimensions, valeurs finies, normalisation, identifiants uniques, séparation calibration/test et empreintes SHA-256. Le batch confine les chemins des archives au répertoire du manifeste et publie ses résultats atomiquement. L'environnement commun est Python 3.11, PyTorch 2.5.1, torchvision 0.20.1 et NumPy 2.3.5. La PR #35 d'Omar est fusionnée dans dev ; #33, #34 et #36 restent ouvertes au dernier état vérifié. La CI #33 (run 47311933262) rapporte 157 tests du checkout, 184 de la matrice probabiliste et 160 de la matrice baseline ; les ensembles se recouvrent et ne doivent pas être additionnés. Ces tests synthétiques vérifient le logiciel, pas les performances scientifiques ni la fusion finale. Voir rapport-contribution-integration.md pour le détail.
 
 ![Architecture fonctionnelle du projet](figures/architecture-fonctionnelle.svg)
 
@@ -52,8 +52,8 @@ Commandes de reproduction, versions, manifestes, résultats par seed, tests comp
 | A1 Organisation et CI | captures du tableau et runs GitHub validés | Gémima | À capturer après intégration |
 
 ## Conditions avant PDF final
-- [ ] Dataset, splits, ordre des classes et checkpoints validés (#5–10).
-- [ ] PR #33, #34, #35 et contribution données relues et intégrées.
+- [ ] Manifeste du split validé et checkpoint/historique/métriques originaux seed 42 reçus et vérifiés.
+- [ ] PR #33, #34 et #36 relues et intégrées ; PR #35 déjà fusionnée dans dev.
 - [ ] Résultats reproduits, figures sourcées et coûts homogènes.
 - [ ] Texte relu collectivement ; chiffres identiques aux exports.
 - [ ] PDF de 8–12 pages hors annexes vérifié, ZIP testé après extraction.
@@ -63,3 +63,7 @@ Le fichier [timing.json d'Elias](https://github.com/GemimaOndele/Probabilistic-M
 
 ### 2 décembre — baseline déclarée par Aminata
 La PR #36 (31533b1) publie le code de prétraitement stratifié et du CNN. Aminata annonce sur WhatsApp une accuracy de 91,37 %, NLL 0,2397 et 7,24 s pour 10 000 images test (seed 42, 10 epochs). Ces mesures ne sont pas reproduites indépendamment et ne doivent pas être comparées directement aux résultats MC exploratoires d'Elias : architecture, splits, checkpoints et périmètre de chronométrage différents. La matrice de confusion, les courbes et les métriques par classe restent à récupérer auprès de l'auteur. Les seeds 43 et 44 ne sont pas attestées par ce message.
+
+
+### Mise à jour du 4 décembre 2026 — état des preuves
+Les expériences baseline seeds 43 et 44 sont terminées (PR #37, run 47307793824). Elles ne remplacent pas la seed 42 historique. Les sorties déterministe/MC finales, les résultats OOD/shift, la calibration et les coûts homogènes restent à fournir par les responsables scientifiques. Le présent fichier demeure un brouillon : ne pas exporter en rapport officiel avant validation des sections, références, tableaux et figures par toute l'équipe.
