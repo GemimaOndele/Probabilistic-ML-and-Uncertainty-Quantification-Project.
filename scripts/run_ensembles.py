@@ -25,6 +25,7 @@ from torch.utils.data import DataLoader
 
 from src.data.archives import canonical_dataset, sha256_file
 from src.data.splits import make_splits, split_manifest_sha256
+from src.data.checkpoint_compat import checkpoint_split_protocol
 from src.models.cnn import build_model
 from src.uncertainty.decomposition import decompose_uncertainty
 from src.uncertainty.mc_dropout import predict_mc, warmup_callable
@@ -35,11 +36,12 @@ def load_member(path: str, device: torch.device) -> tuple[torch.nn.Module, dict]
     torch.serialization.add_safe_globals([type(torch.__version__)])
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     config = checkpoint["config"]
+    protocol = checkpoint_split_protocol(checkpoint)
     dataset = canonical_dataset(config["dataset"]).lower()
     model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
-    return model, {**config, "dataset": dataset}
+    return model, {**config, "dataset": dataset, "_split_protocol": protocol}
 
 
 def mc_summary_matches(
@@ -105,7 +107,7 @@ def main(args: argparse.Namespace) -> None:
         for config in configs
     ):
         raise ValueError("un checkpoint exploratoire ne peut pas être associé au manifeste officiel")
-    manifest_hashes = {config.get("split_indices_sha256") for config in configs}
+    manifest_hashes = {protocol["manifest_sha256"] for protocol in protocols}
     if len(manifest_hashes) != 1:
         raise ValueError("Les membres ne référencent pas le même manifeste de splits")
     base_config = configs[0]
@@ -116,15 +118,15 @@ def main(args: argparse.Namespace) -> None:
         base_config["dataset"],
         root=args.root,
         seed=split_seed,
-        val_size=base_config["val_size"],
-        calib_size=base_config["calib_size"],
+        val_size=base_protocol["val_size"],
+        calib_size=base_protocol["calib_size"],
         indices_path=args.indices,
         load_indices=bool(args.indices),
-        expected_indices_sha256=base_config.get("split_indices_sha256"),
+        expected_indices_sha256=base_protocol["manifest_sha256"],
     )
     if any(
-        len(splits["validation"]) != config["val_size"]
-        or len(splits["calibration"]) != config["calib_size"]
+        len(splits["validation"]) != base_protocol["val_size"]
+        or len(splits["calibration"]) != base_protocol["calib_size"]
         for config in configs
     ):
         raise ValueError("les tailles des splits ne correspondent pas aux checkpoints")
@@ -209,8 +211,8 @@ def main(args: argparse.Namespace) -> None:
             num_examples=len(labels),
             total_passes=total_passes,
             split_seed=split_seed,
-            val_size=base_config["val_size"],
-            calib_size=base_config["calib_size"],
+            val_size=base_protocol["val_size"],
+            calib_size=base_protocol["calib_size"],
             split_indices_sha256=split_indices_sha256,
             checkpoint_ids=dict(zip(seeds, checkpoint_hashes)),
         )
