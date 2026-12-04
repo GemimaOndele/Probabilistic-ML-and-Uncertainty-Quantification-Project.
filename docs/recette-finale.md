@@ -76,3 +76,12 @@ Procédure si `SimpleCNN` est confirmé :
 Si l'adaptation de `SimpleCNN` n'est pas réalisable sans changer son contrat, retenir `DropoutCNN` impose de réentraîner la baseline seed 42 ainsi que les seeds 43 et 44. Les 91,37 % obtenus avec `SimpleCNN` peuvent être documentés comme résultat historique, mais ne doivent pas être comparés directement à MC Dropout/Deep Ensembles exécutés avec une autre architecture.
 
 La PR #33 reste limitée aux contrats, contrôles et à la recette d'intégration. Les modifications de modèle et d'inférence appartiennent aux branches spécialisées d'Aminata et d'Elias ; aucune architecture n'est déclarée commune avant leur confirmation explicite. Après accord, mettre à jour les pins de CI et tester un arbre combiné réel avant fusion.
+
+
+## État de l'intégration mixte — baseline Aminata + incertitude probabiliste
+
+Ce commit assemble dans `feature/project-integration` les utilitaires Fashion-MNIST et les scripts EDA/entraînement/évaluation issus de la contribution d'Aminata avec le modèle `DropoutCNN` et les primitives MC Dropout / décomposition d'incertitude de la contribution probabiliste.
+
+**Point de compatibilité important :** le constructeur `build_model` de l'arbre intégré désigne désormais `DropoutCNN`. Le checkpoint seed 42 annoncé à 91,37 % par Aminata a été entraîné avec `SimpleCNN` et ne doit donc pas être chargé dans ce modèle ni présenté comme baseline comparable. Il reste un résultat historique à conserver. Pour des expériences scientifiquement appariées, réentraîner les seeds 42, 43 et 44 avec `DropoutCNN`, le même manifeste stratifié 80/10/10 et les mêmes prétraitements. Cette intégration technique ne remplace pas la validation explicite de l'équipe.
+
+Les scripts d'entraînement et d'évaluation d'Aminata construisent le modèle via `build_model`, ce qui les raccorde au constructeur commun. Les tests modèle, incertitude et split sont réunis dans `tests/`. Les résultats d'expérience ne sont pas déclarés validés par ce commit ; exécuter la CI et les expériences officielles sur l'arbre combiné avant de conclure.
