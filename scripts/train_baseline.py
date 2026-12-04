@@ -5,7 +5,7 @@ Le dropout est actif pendant l'entraînement : sans cela, l'échantillonnage à
 l'inférence ne correspondrait pas à la famille variationnelle apprise.
 
 Exemple :
-    python scripts/train_baseline.py --dataset fashion-mnist --epochs 3 --seed 42 --indices data/splits/fashion-mnist-split-seed42.json
+    python scripts/train_baseline.py --dataset fashion-mnist --epochs 10 --seed 42 --indices data/splits/fashion-mnist-split-seed42.json
 """
 
 from __future__ import annotations
@@ -173,7 +173,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", default="fashion-mnist", choices=list(STATS))
     parser.add_argument("--root", default="data/raw")
-    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
