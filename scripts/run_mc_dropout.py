@@ -23,6 +23,7 @@ from torch.utils.data import DataLoader
 
 from src.data.archives import canonical_dataset, sha256_file
 from src.data.splits import make_splits, split_manifest_sha256
+from src.data.checkpoint_compat import checkpoint_split_protocol
 from src.models.cnn import build_model
 from src.uncertainty.mc_dropout import (
     num_classes_of,
@@ -44,8 +45,9 @@ def main(args: argparse.Namespace) -> None:
         args.checkpoint, map_location="cpu", weights_only=True
     )
     config = checkpoint["config"]
+    protocol = checkpoint_split_protocol(checkpoint)
     dataset = canonical_dataset(config["dataset"]).lower()
-    if args.indices and config.get("split_indices_source") == "generated_exploratory":
+    if args.indices and protocol["exploratory"]:
         raise ValueError("ce checkpoint exploratoire ne peut pas être associé au manifeste officiel")
     checkpoint_id = (
         f"{Path(args.checkpoint).stem}@sha256:{sha256_file(args.checkpoint)[:16]}"
@@ -56,16 +58,16 @@ def main(args: argparse.Namespace) -> None:
     splits = make_splits(
         dataset,
         root=args.root,
-        seed=config.get("split_seed", config["seed"]),
-        val_size=config["val_size"],
-        calib_size=config["calib_size"],
+        seed=protocol["split_seed"],
+        val_size=protocol["val_size"],
+        calib_size=protocol["calib_size"],
         indices_path=args.indices,
         load_indices=bool(args.indices),
-        expected_indices_sha256=config.get("split_indices_sha256"),
+        expected_indices_sha256=protocol["manifest_sha256"],
     )
     if (
-        len(splits["validation"]) != config["val_size"]
-        or len(splits["calibration"]) != config["calib_size"]
+        len(splits["validation"]) != protocol["val_size"]
+        or len(splits["calibration"]) != protocol["calib_size"]
     ):
         raise ValueError("les tailles des splits ne correspondent pas au checkpoint")
     dataset = splits[args.split]
@@ -118,9 +120,9 @@ def main(args: argparse.Namespace) -> None:
         "checkpoint": str(args.checkpoint),
         "checkpoint_id": checkpoint_id,
         "checkpoint_seed": config["seed"],
-        "split_seed": config.get("split_seed", config["seed"]),
-        "val_size": config["val_size"],
-        "calib_size": config["calib_size"],
+        "split_seed": protocol["split_seed"],
+        "val_size": protocol["val_size"],
+        "calib_size": protocol["calib_size"],
         "split": args.split,
         "split_indices_sha256": (
             split_manifest_sha256(args.indices) if args.indices else None
