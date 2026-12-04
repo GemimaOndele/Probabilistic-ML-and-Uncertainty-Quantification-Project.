@@ -98,3 +98,38 @@ La revue d'Omar sur la tête `d78a1e8` de #34 recommande de conserver un seul en
 - **Intégration :** la branche est déjà à jour de `dev`. Garder le workflow CI commun, les exceptions `.gitignore` pour `results/final/`, les commandes de chaque contribution dans le README et les exports utiles des `__init__.py`. Avant fusion, actualiser les pins si nécessaire et exécuter les contrôles sur l'arbre réellement combiné, pas seulement sur des matrices isolées.
 
 Les résultats numériques mentionnés dans la revue d'Omar sont des résultats de ses vérifications rapportées dans #34 ; ils ne constituent pas une nouvelle exécution de la CI par ce commit. Les résultats scientifiques finaux restent conditionnés à la disponibilité et à la validation des manifestes, checkpoints et archives communs.
+
+## 4 décembre — résolution de l'intégration SimpleCNN
+
+Cette section remplace les propositions antérieures des 2–4 décembre qui
+envisageaient encore DropoutCNN ou un réentraînement complet.
+
+- **Architecture retenue :** Aminata conserve SimpleCNN et son checkpoint historique seed 42. Les branches `feature/data-baseline` et `feature/probabilistic-models` exposent désormais le même `src/models/cnn.py` (même blob Git). Le Dropout de la tête est désactivé en évaluation déterministe et seul ce Dropout est réactivé en MC ; BatchNorm/Dropout2d ne sont pas introduits.
+- **PR #33 :** `src/models/cnn.py` a été aligné sur cette implémentation commune. Les pins de CI pointent vers #34 `9023e03` et #36 `8da4697`. Les tests d'architecture et le contrôle de contrat baseline utilisent maintenant le chargement strict attendu pour SimpleCNN.
+- **PR #34 :** ajout de `src.data.checkpoint_compat` pour lire les deux schémas de métadonnées. `run_mc_dropout.py`, `run_ensembles.py` et `export_predictions.py` réutilisent le manifeste Aminata, récupèrent les tailles depuis `dataset_metadata.split_sizes` et contrôlent `dataset_metadata.split_manifest_sha256`. Les poids sont chargés avec `strict=True`.
+- **CI #34 :** run 47311495889 réussi, 97 tests réussis.
+- **Expériences #37 :** le workflow seeds 43/44 a réussi (run 47307793824). L'artefact `fashion-mnist-simplecnn-seeds-43-44` contient les deux checkpoints, historiques, métriques de test et le manifeste 80/10/10. Les deux checkpoints seed 43/44 ont été chargés strictement avec SimpleCNN ; leur hash de manifeste correspond au fichier fourni.
+
+Résultats officiels actuellement disponibles (seeds 43 et 44 uniquement) :
+
+| Seed | Accuracy validation | Accuracy test officiel | NLL test officiel |
+|---|---:|---:|---:|
+| 43 | 0,9187 | 0,9152 | 0,2423 |
+| 44 | 0,9212 | 0,9183 | 0,2382 |
+
+Sur les deux seeds disponibles, accuracy test moyenne = 0,91675 (écart-type
+population = 0,00155) et NLL moyenne = 0,24024 (écart-type population =
+0,00209). **Ne pas présenter ces chiffres comme une moyenne sur trois seeds.**
+
+**Blocage restant :** le checkpoint SimpleCNN seed 42, son historique et ses
+métriques test ne sont présents ni dans le dépôt ni dans l'archive OneDrive
+transmise. Les deux nouveaux checkpoints prouvent la compatibilité des
+implémentations communes et du manifeste, mais ne remplacent pas le chargement
+strict du véritable checkpoint historique seed 42. Dès réception de cet
+artefact, exécuter le chargement strict puis le pipeline MC Dropout officiel.
+Les expériences seeds 43/44 sont déjà terminées ; ne pas les relancer.
+
+Les résultats historiques seed 42 annoncés précédemment (accuracy 91,37 %,
+NLL 0,2397) restent des valeurs déclaratives tant que leurs fichiers sources
+n'ont pas été fournis et contrôlés. Les évaluations OOD/shift et la
+consolidation finale par Omar restent des étapes séparées.
