@@ -1,1 +1,1 @@
-"""Module interface; scientific implementation tracked separately."""
+"""Architectures de modèles (CNN avec dropout)."""
