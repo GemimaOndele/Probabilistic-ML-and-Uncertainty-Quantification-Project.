@@ -1,33 +1,171 @@
-# Aminata — Dataset & CNN baseline contribution
+# Contribution d'Aminata — Fashion-MNIST et CNN Baseline
 
-This is a **merge-ready contribution draft** for issues #5–#11. It does not replace
-existing files in the repository. It adds a dataset module, EDA script, baseline
-training script, tests, and a short methodology note.
+## 1. Présentation
 
-## Before running
-1. Confirm with the group that Fashion-MNIST is the final dataset.
-2. Make sure the project has the model module from PR #34 (`src.models.cnn.build_model`).
-3. Install project requirements, including PyTorch and torchvision.
+Cette contribution porte sur la préparation du dataset Fashion-MNIST, son analyse exploratoire et l'implémentation d'un modèle de classification basé sur un réseau de neurones convolutif (CNN).
 
-## Run (PowerShell)
-```powershell
-python scripts/download_datasets.py --datasets fashion-mnist
-python scripts/aminata_eda.py --dataset fashion-mnist
-python -m pytest tests/test_aminata_splits.py -q
-python scripts/aminata_train_baseline.py --dataset fashion-mnist --seed 42 --split-seed 42 --epochs 3
-python scripts/aminata_train_baseline.py --dataset fashion-mnist --seed 43 --split-seed 42 --epochs 3
-python scripts/aminata_train_baseline.py --dataset fashion-mnist --seed 44 --split-seed 42 --epochs 3
-python scripts/plot_aminata_training.py results/aminata_train_fashion-mnist_seed42.json
-foreach ($seed in 42,43,44) { python scripts/aminata_evaluate_baseline.py --dataset fashion-mnist --seed $seed --split-seed 42 }
-python scripts/export_predictions.py --dataset fashion-mnist --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json --checkpoint-template 'results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt' --mc-passes 30
+L'objectif est de construire une baseline déterministe qui servira de référence pour comparer les méthodes d'estimation de l'incertitude, notamment MC Dropout et Deep Ensembles.
+
+## 2. Structure des fichiers
+
+```text
+src/
+├── data/
+│   └── aminata_dataset.py
+└── models/
+    └── cnn.py
+
+scripts/
+├── aminata_eda.py
+├── aminata_train_baseline.py
+├── aminata_evaluate_baseline.py
+└── plot_aminata_training.py
+
+results/
+├── aminata_eda/
+├── aminata_test_fashion-mnist_seed42.json/
+├── checkpoints/
+├── splits/
+└── livrables_aminata/
 ```
 
-## Split protocol
-Fashion-MNIST official training pool: 60,000 -> 48,000 train / 6,000 validation /
-6,000 calibration, stratified by class. Official test: 10,000, untouched.
-CIFAR-10 official training pool: 50,000 -> 40,000 / 5,000 / 5,000; official
-test: 10,000. Split seed: 42.
+## 3. Environnement
 
-**Important:** this contribution writes a new manifest with an exclusive-create
-policy. If a manifest already exists with different content, choose a new path
-rather than overwriting it. Final dataset/split choice must be team-approved.
+- Python 3.13.3
+- PyTorch 2.15.0+cpu
+- Torchvision 0.29.2+cpu
+- NumPy 2.4.0
+- Matplotlib 3.10.8
+- Pillow 12.1.0
+- Pytest 9.2.0
+
+Installation des dépendances :
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+## 4. Dataset et séparation des données
+
+Le dataset utilisé est Fashion-MNIST. Il contient 60 000 images d'entraînement et 10 000 images de test officiel.
+
+Le jeu d'entraînement est réparti de manière stratifiée en trois sous-ensembles :
+
+- Entraînement : 48 000 images (80 %).
+- Validation : 6 000 images (10 %).
+- Calibration : 6 000 images (10 %).
+
+La graine de séparation est fixée à 42. Le jeu de test officiel reste indépendant de cette séparation.
+
+Le manifeste contenant les indices exacts des échantillons est conservé dans :
+
+`results/splits/aminata_fashion-mnist_80-10-10_seed42.json`
+
+## 5. Analyse exploratoire
+
+Pour lancer l'analyse exploratoire :
+
+```powershell
+python scripts/aminata_eda.py --dataset fashion-mnist
+```
+
+Les résultats sont enregistrés dans `results/aminata_eda/` et comprennent :
+- La distribution des classes.
+- Des exemples d'images.
+- Un résumé statistique du dataset.
+
+## 6. Architecture du modèle
+
+La baseline utilise un CNN déterministe appelé `SimpleCNN`.
+
+L'architecture comprend deux couches convolutives, avec respectivement 32 et 64 filtres, suivies d'activations ReLU et de couches MaxPooling.
+
+La partie classification comprend :
+- Une couche Flatten.
+- Une couche dense de 128 neurones.
+- Une activation ReLU.
+- Un Dropout de 0,25.
+- Une couche de sortie de 10 neurones.
+
+Le modèle retourne des logits pour les dix classes.
+
+## 7. Entraînement
+
+Configuration utilisée :
+
+| Paramètre | Valeur |
+|---|---:|
+| Seed | 42 |
+| Split seed | 42 |
+| Époques | 10 |
+| Batch size | 128 |
+| Optimiseur | Adam |
+| Learning rate | 0,001 |
+| Weight decay | 0,0001 |
+| Dropout | 0,25 |
+| Fonction de perte | Cross-Entropy |
+| Device | CPU |
+
+Commande utilisée :
+
+```powershell
+python scripts/aminata_train_baseline.py --dataset fashion-mnist --seed 42 --split-seed 42 --epochs 10
+```
+
+Le modèle sauvegardé correspond à la meilleure accuracy obtenue sur le jeu de validation.
+
+Fichiers générés :
+- `results/checkpoints/baseline_aminata_fashion-mnist_seed42.pt`
+- `results/aminata_train_fashion-mnist_seed42.json`
+
+## 8. Visualisation de l'entraînement
+
+Pour générer les courbes d'entraînement :
+
+```powershell
+python scripts/plot_aminata_training.py results/aminata_train_fashion-mnist_seed42.json
+```
+
+Les graphiques permettent de visualiser l'évolution de la loss et de l'accuracy pendant les dix époques.
+
+## 9. Évaluation finale
+
+L'évaluation finale a été réalisée une seule fois sur le jeu de test officiel de 10 000 images, après la sélection du modèle.
+
+Commande utilisée :
+
+```powershell
+python scripts/aminata_evaluate_baseline.py --dataset fashion-mnist --split-seed 42 --seed 42 --checkpoint results/checkpoints/baseline_aminata_fashion-mnist_seed42.pt --out results/aminata_test_fashion-mnist_seed42.json
+```
+
+Résultats obtenus :
+
+| Métrique | Résultat |
+|---|---:|
+| Accuracy | 91,37 % |
+| NLL | 0,2397 |
+| Nombre d'images testées | 10 000 |
+| Temps d'inférence | 7,24 secondes |
+
+La matrice de confusion et les accuracies par classe sont également disponibles dans le dossier des résultats.
+
+## 10. Livrables
+
+Les livrables de cette contribution comprennent :
+
+- Le manifeste de séparation des données.
+- Le checkpoint de la baseline seed 42.
+- L'historique d'entraînement.
+- Les courbes de loss et d'accuracy.
+- Les graphiques d'analyse exploratoire.
+- Les métriques finales.
+- La matrice de confusion.
+- Les résultats par classe.
+
+Ils sont regroupés dans `results/livrables_aminata/` pour le partage avec l'équipe.
+
+## 11. Remarque sur les expériences supplémentaires
+
+Les expériences avec les seeds 43 et 44 restent à réaliser après validation de l'architecture commune avec l'équipe.
+
+Les résultats de la baseline seed 42 doivent être conservés comme référence et ne doivent pas être remplacés sans accord du groupe.

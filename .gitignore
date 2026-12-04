@@ -9,3 +9,6 @@ data/processed/
 *.pt
 *.pth
 *.ckpt
+
+# Experiment outputs
+results/
