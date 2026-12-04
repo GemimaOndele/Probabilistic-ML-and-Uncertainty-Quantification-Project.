@@ -98,18 +98,22 @@ def main(args: argparse.Namespace) -> None:
     datasets = {config["dataset"] for config in configs}
     if len(datasets) != 1:
         raise ValueError(f"Les membres n'utilisent pas le même dataset : {datasets}")
-    split_seeds = {config.get("split_seed", config["seed"]) for config in configs}
-    if len(split_seeds) != 1:
-        raise ValueError(f"Les membres n'utilisent pas le meme split : {split_seeds}")
-    split_seed = next(iter(split_seeds))
-    if args.indices and any(
-        config.get("split_indices_source") == "generated_exploratory"
-        for config in configs
-    ):
+    protocols = [config["_split_protocol"] for config in configs]
+    if args.indices and any(protocol["exploratory"] for protocol in protocols):
         raise ValueError("un checkpoint exploratoire ne peut pas être associé au manifeste officiel")
+    protocol_keys = {
+        (p["split_seed"], p["val_size"], p["calib_size"], p["manifest_sha256"])
+        for p in protocols
+    }
+    if len(protocol_keys) != 1:
+        raise ValueError("Les membres ne partagent pas le même protocole de split")
+    base_protocol = protocols[0]
+    split_seed = base_protocol["split_seed"]
     manifest_hashes = {protocol["manifest_sha256"] for protocol in protocols}
     if len(manifest_hashes) != 1:
         raise ValueError("Les membres ne référencent pas le même manifeste de splits")
+    if next(iter(manifest_hashes)) is not None and not args.indices:
+        raise ValueError("fournir --indices pour réutiliser le manifeste des checkpoints")
     base_config = configs[0]
     split_indices_sha256 = (
         split_manifest_sha256(args.indices) if args.indices else None
