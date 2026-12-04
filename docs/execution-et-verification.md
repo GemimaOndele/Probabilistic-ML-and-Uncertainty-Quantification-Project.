@@ -1,45 +1,143 @@
 # Exécution de l'intégration et préparation de livraison
 
-## Vérification automatisée des trois branches (#24)
+**Version de référence — 4 décembre 2026.** Les commandes ci-dessous décrivent les contrats de la branche d'intégration. Vérifier les chemins et les options du checkout final avant exécution.
+
+## 1. Environnement commun
+
+Depuis la racine du dépôt :
+
 ```bash
 python -m pip install -r requirements.txt
 python -m pip install --no-deps -e .
-git fetch origin
+python -m pip freeze > results/environment.txt
+```
+
+L'environnement commun documenté est Python 3.11, PyTorch 2.5.1, torchvision 0.20.1 et NumPy 2.3.5. Utiliser un environnement propre pour la recette de livraison. Ne pas installer en parallèle les dépendances alternatives des branches spécialisées.
+
+## 2. Vérification du socle et des interfaces interbranches
+
+```bash
+python -m pytest tests -q
 python scripts/check_cross_branch.py --output results/integration-check.json
 ```
-La commande combine dans un dossier temporaire le code d'intégration courant et les sources scientifiques aux révisions explicitement fixées dans le script : #34 `d78a1e8` et #35 `1909caa`. Elle exécute leurs tests, ceux du socle et des cas de bout en bout sur données synthétiques. Elle ne fusionne aucune branche et ne télécharge aucun dataset. Une modification des sources scientifiques doit être suivie d'une mise à jour des révisions et d'un nouveau contrôle. Les conflits de README, CI, requirements et fichiers __init__ doivent toujours être résolus lors des vraies fusions ; la combinaison de test ne les masque pas dans Git.
 
-La CI de #33 reproduit ce contrôle et publie les sorties ainsi que `pip freeze` dans l'artefact `integration-verification`. Les tests synthétiques ne prouvent ni la qualité d'un modèle entraîné ni la reproductibilité des chiffres publiés par Elias.
+Le contrôle interbranches utilise des révisions scientifiques explicitement fixées dans le script et peut tester les sources non intégrées dans un espace temporaire. Lorsqu'une source est déjà ancêtre de HEAD, le contrôle utilise le checkout intégré plutôt que de réinjecter une ancienne copie. Le rapport JSON distingue les modes de contrôle. Toute mise à jour des révisions sources doit être suivie d'une nouvelle exécution.
 
-## Évaluer les archives réelles (#25)
-Cette commande nécessite les modules d'Omar intégrés au dépôt (PR #35), ou leur combinaison locale de test. Depuis la racine :
-```bash
-python -m experiment.evaluate --cal results/calibration.npz --test results/test.npz --metadata results/prediction-metadata.json --output results/evaluation/run-001
+Ce contrôle vérifie les contrats et les cas synthétiques. Il ne réalise pas une fusion Git, ne résout pas les conflits et ne prouve pas la qualité scientifique des modèles. Après les vraies fusions, relancer la CI directement sur l'arbre intégré de `dev`.
+
+La CI de la PR #33 (run 47311933262) a rapporté 157 tests du checkout, 184 tests de la matrice probabiliste et 160 tests de la matrice baseline. Ces ensembles peuvent se recouvrir. La PR #34 a également un run rapporté à 97 tests réussis et la PR #36 un run à 71 tests réussis. Les preuves et leurs statuts doivent être reconsultés sur GitHub au moment de la livraison.
+
+## 3. Contrat du modèle et des checkpoints
+
+L'architecture commune retenue dans les dernières révisions examinées est SimpleCNN. Les chemins déterministe et MC doivent instancier exactement la même classe de modèle. Pour chaque seed, les deux modes utilisent le même checkpoint, les mêmes prétraitements, les mêmes indices et le même ordre de classes.
+
+Le chargement des poids doit rester strict :
+
+```python
+model.load_state_dict(checkpoint_state_dict, strict=True)
 ```
-Entrées : exactement une représentation `logits` [N,K], `probs` [N,K] ou `mc_probs`/`probs_mc` [T,N,K], labels entiers et `sample_ids` chaînes uniques. Les identifiants calibration/test doivent être globaux et disjoints. La commande ne fabrique aucun identifiant manquant.
 
-Le JSON de métadonnées déclare : `dataset` (nom canonique CIFAR-10 ou Fashion-MNIST), `method` (deterministic/mc_dropout/deep_ensemble), `class_names` ordonnés, `checkpoint_id`, `training_seed` et `split_seed`. Le producteur doit vérifier ces champs contre ses manifestes ; une déclaration manuelle ne prouve pas l'identité du checkpoint.
+Ne pas ignorer les clés manquantes ou inattendues et ne pas adapter silencieusement les tenseurs. Les tests de compatibilité sur poids synthétiques ne remplacent pas le chargement du checkpoint original seed 42. Ce dernier, son historique et ses métriques officielles doivent être fournis puis contrôlés séparément.
 
-Sorties : `metrics.json`, `metrics.csv`, `comparison.md`. Le dossier cible doit être nouveau, ce qui évite d'écraser une autre seed. Les empreintes SHA-256 des entrées sont conservées. La température est ajustée uniquement sur calibration ; changer les labels test ne modifie pas la température (test de régression). La MI est non applicable pour la baseline déterministe. Les bins ECE suivent l'implémentation testée d'Omar, intervalles (a,b] avec 0 inclus au premier bin ; cette convention doit être reportée lors de la comparaison avec des outils externes.
+Pour MC Dropout, conserver le comportement d'évaluation des couches non stochastiques et activer uniquement le Dropout prévu par l'architecture commune. Utiliser T=30 pour le protocole de référence. Vérifier que les sorties ont les formes attendues et varient entre passes stochastiques.
 
-La commande ne lance pas la prédiction conforme : cette option requiert une calibration indépendante de celle qui ajuste la température. Elle ne mesure pas le temps d'entraînement ou d'inférence, qui doit provenir des scripts exécutés sur le matériel documenté.
+## 4. Précontrôle du dataset et des splits
 
-## Construire le ZIP sans déposer le projet (#30–31)
-Après validation collective des résultats et du rapport PDF, depuis un checkout propre dont la configuration dataset est validée :
+Le protocole de référence documenté est Fashion-MNIST, split stratifié 48 000 / 6 000 / 6 000 sur le pool d'entraînement, test officiel 10 000, seed de split 42. Les seeds d'entraînement attendues sont 42, 43 et 44.
+
+Après réception du manifeste d'indices et des données locales :
+
 ```bash
-python scripts/build_submission.py --report docs/rapport-final.pdf --artifact results/evaluation/run-001/metrics.json --artifact results/integration-check.json --artifact results/environment.txt --output /chemin/exterieur/PML-UQ-submission.zip
+python -m experiment.preflight --indices CHEMIN_INDICES.json
+python -m experiment.preflight --indices CHEMIN_INDICES.json --root data/raw
 ```
-`--artifact` est répétable : inclure explicitement les résultats de chaque méthode/seed, figures et manifestes nécessaires à la reproduction. Le script ajoute le code suivi par Git, les configs et la documentation, ainsi qu'un manifeste SHA-256 et le commit. Il exclut l'historique Git, l'environnement virtuel et les fichiers cachés ; les symlinks et chemins sortant du dépôt sont refusés. Il refuse une configuration sans dataset, un dépôt modifié, un rapport sans en-tête PDF, l'absence d'artefacts et l'écrasement de la cible. L'archive obtenue est déterministe pour les mêmes fichiers et le même commit, et son intégrité ZIP est contrôlée.
 
-Cette commande ne certifie pas que le PDF fait 8–12 pages ou que les résultats sont scientifiquement validés. Ces contrôles collectifs, puis l'exécution depuis une extraction neuve, restent obligatoires avant le dépôt officiel du 5 décembre. Le canal et l'heure exacte du dépôt n'ont pas été fournis ; aucun dépôt n'est effectué automatiquement. Soutenance le 7 décembre.
+Le contrôle vérifie les tailles, bornes, unicité, couverture du pool et effectifs par classe à partir des labels locaux. Il ne télécharge pas les données.
 
-## Évaluation multi-seed appariée
+Après réception des archives de prédictions :
+
 ```bash
-python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale
+python -m experiment.preflight \
+  --indices CHEMIN_INDICES.json \
+  --root data/raw \
+  --manifest CHEMIN_PREDICTIONS/manifest.json \
+  --config configs/experiment.json
 ```
-Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les chemins `calibration`, `test`, `metadata` relatifs au manifeste. Fournir exactement une paire déterministe/MC pour chaque seed configurée. La commande refuse un dataset non validé, les checkpoints appariés différents, les différences d'identifiants/labels/ordre des classes et les nombres de passes incorrects. Elle produit les exports individuels et `summary.json` (moyennes, écarts-types échantillonnaux et différences appariées). Elle ne lance pas l'entraînement. Les fichiers sources doivent rester inchangés durant l'évaluation.
 
-### CI après intégration progressive
-Le contrôle interbranches détecte si une révision scientifique fixée est déjà ancêtre de HEAD. Dans ce cas, il teste le code réellement intégré au checkout, y compris les corrections postérieures, sans réinjecter l'ancienne version. Pour une branche non intégrée, il utilise encore la copie temporaire de la révision fixée. Le JSON indique le mode pour chaque source (`integrated_checkout` ou `pinned_overlay`). Les chevauchements incompatibles restent bloquants. Cette protection ne remplace pas une CI sur le résultat de la vraie fusion Git, ni les tests sur données définitives.
+Ce contrôle confronte les identifiants globaux ordonnés et les labels aux indices officiels, l'ordre des classes et l'empreinte du manifeste déclarée. Il ne prouve pas à lui seul l'authenticité des checkpoints ou que les données déclarées ont effectivement servi à l'entraînement. Contrôler les empreintes des fichiers, le code, la normalisation et la configuration.
 
-La PR #36 n'est pas encore incluse dans cette combinaison : son `src/models/cnn.py` diverge de #34 et le contrat du checkpoint doit être réconcilié. La CI combinée ne constitue donc pas une validation des quatre branches ni de l'expérience réelle.
+## 5. Évaluation des archives
+
+Une archive de prédiction contient une représentation compatible avec le contrat : logits `[N,K]`, probabilités `[N,K]` ou probabilités MC `[T,N,K]`, labels entiers, identifiants uniques et métadonnées. Les identifiants calibration/test doivent être disjoints. Les métadonnées indiquent dataset, méthode, classes ordonnées, checkpoint, seed d'entraînement et seed de split. Les empreintes SHA-256 sont conservées lorsqu'elles sont disponibles.
+
+Pour l'évaluation individuelle, le module commun expose la commande suivante :
+
+```bash
+python -m experiment.evaluate \
+  --cal results/calibration.npz \
+  --test results/test.npz \
+  --metadata results/prediction-metadata.json \
+  --output results/evaluation/run-001
+```
+
+Le dossier cible doit être nouveau. La température est ajustée uniquement sur calibration ; les labels test ne doivent pas influencer cet ajustement. Les sorties comprennent les métriques et une comparaison. La MI n'est pas applicable à la baseline déterministe. Cette commande ne lance pas l'inférence et ne mesure pas les temps d'entraînement.
+
+Pour l'agrégation multi-seed appariée, utiliser un manifeste versionné qui référence une paire déterministe/MC par seed :
+
+```bash
+python -m experiment.batch \
+  --manifest CHEMIN_PREDICTIONS/manifest.json \
+  --timing CHEMIN_PREDICTIONS/timing.json \
+  --output results/evaluation-finale
+```
+
+Le batch vérifie les checkpoints appariés, les identifiants, les labels, les classes, les méthodes et le nombre de passes attendu. Il calcule les statistiques prévues par le contrat. Il consomme les mesures de temps fournies par les producteurs ; il ne chronomètre pas lui-même l'inférence ou l'entraînement. Les mesures doivent préciser matériel, batch, effectif, warm-up, nombre de passes et périmètre.
+
+La prédiction conforme n'est pas activée par défaut : elle requiert une calibration indépendante de celle utilisée pour ajuster la température ou une justification méthodologique distincte.
+
+## 6. État des expériences connues
+
+La PR #37 rapporte un workflow terminé pour les seeds 43 et 44. Les accuracies test officielles sont 91,52 % et 91,83 %, et les NLL respectives 0,2423 et 0,2382. Les checkpoints ont été chargés strictement avec SimpleCNN et le hash du manifeste inclus correspond au split associé.
+
+La seed 42 historique (91,37 % d'accuracy et NLL 0,2397 annoncées) reste à vérifier : checkpoint, historique et métriques originales manquent dans les artefacts examinés. Ne pas produire de moyenne à trois seeds avant réception et contrôle de ces fichiers. Les résultats exploratoires issus de l'ancien split 50k/5k/5k ne doivent pas être agrégés avec le protocole commun 48k/6k/6k.
+
+Les sorties MC/Deep Ensembles, OOD/shift et la consolidation finale doivent être évaluées à partir des archives réelles par les responsables scientifiques. Les tests synthétiques et les seuls manifestes ne constituent pas des résultats expérimentaux.
+
+## 7. Construction et vérification de l'archive de livraison
+
+Après validation collective du rapport PDF, des résultats et du commit final, depuis un checkout propre :
+
+```bash
+python scripts/build_submission.py \
+  --report docs/rapport-final.pdf \
+  --artifact results/evaluation-finale/summary.json \
+  --artifact results/integration-check.json \
+  --artifact results/environment.txt \
+  --output /chemin/exterieur/PML-UQ-submission.zip
+```
+
+L'option `--artifact` est répétable. Ajouter explicitement les résultats de chaque méthode/seed, manifestes, figures et éléments nécessaires à la reproduction. Le script ajoute le code suivi par Git, la configuration et la documentation, puis génère un manifeste SHA-256. Il refuse notamment un dépôt modifié, une configuration dataset absente, un rapport sans en-tête PDF, l'absence d'artefacts et l'écrasement de la cible.
+
+Vérification indépendante avant extraction :
+
+```bash
+python scripts/verify_submission.py \
+  /chemin/exterieur/PML-UQ-submission.zip \
+  --expected-commit SHA_COMPLET_DU_COMMIT_FINAL
+```
+
+Remplacer le SHA par le commit complet de `main` après intégration validée. Extraire ensuite l'archive dans un répertoire neuf, vérifier les fichiers, installer les dépendances et exécuter les commandes de reproduction. Ouvrir le PDF pour vérifier les figures, références et la pagination de 8 à 12 pages hors annexes.
+
+Le générateur et le vérificateur contrôlent l'intégrité de l'archive et son inventaire ; ils ne certifient pas la validité scientifique des résultats, l'authenticité du manifeste ni la pagination du PDF.
+
+## 8. Conditions avant dépôt
+
+- [ ] Checkpoint et manifeste seed 42 récupérés et vérifiés.
+- [ ] Baseline trois seeds et paires déterministe/MC disponibles et contrôlées.
+- [ ] Évaluation, calibration, incertitude, robustesse/OOD et coûts consolidés.
+- [ ] Revues indépendantes terminées et PR autorisées fusionnées dans `dev`.
+- [ ] CI exécutée sur l'arbre réel intégré, puis PR `dev` vers `main` validée.
+- [ ] Rapport PDF et slides relus ; résultats identiques aux exports.
+- [ ] ZIP généré, vérifié, extrait et testé dans un environnement neuf.
+
+Le dépôt est prévu le 5 décembre 2026 et la soutenance le 7 décembre 2026. Le canal et l'heure du dépôt ne sont pas précisés ici ; aucune soumission n'est déclenchée par ces commandes.
