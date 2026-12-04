@@ -59,3 +59,20 @@ Les deux branches ajoutent un `src/models/cnn.py` incompatible : #36 SimpleCNN (
 ## 3 décembre — clôture de la revue #33
 Les archives référencées sont des fichiers relatifs confinés au répertoire du manifeste, y compris après résolution des liens symboliques. Le batch publie le dossier final par renommage après réussite complète ; les fichiers temporaires sont nettoyés en cas d'échec. Ne pas exécuter deux productions vers la même destination.
 La CI épingle #36 `67b226b` : deux combinaisons isolées (#33+#35+#34 et #33+#35+#36) et un test de contrat #36→#34→précontrôle avec manifeste produit à partir de cibles synthétiques. Le test prouve aussi l'incompatibilité des poids entre CNN, sans écraser un modèle. Cela ne constitue PAS une fusion commune des quatre branches : la divergence cnn.py et le contrat checkpoint restent bloquants pour la livraison. Proposition soumise à l'équipe : #33 puis #36 puis #34, déplacer le CNN historique d'Aminata dans un module dédié avec ses imports, conserver DropoutCNN pour les expériences appariées après accord, réentraîner tous les checkpoints communs, puis mettre à jour les pins et tester le véritable arbre fusionné. Conflits #34 à réconcilier : workflow (garder CI commune), .gitignore (exports légers sous results/final/), README (conserver les commandes de chaque membre), __init__.py (garder les exports utiles), cnn.py (choix scientifique). Le pin #35 est déjà ancêtre de HEAD et testé en mode integrated_checkout. OOD/shift : données à produire par Elias et évaluer par Omar. Conforme désactivé faute d'un split indépendant. Ne pas revendiquer des résultats définitifs issus de ces tests.
+
+## 4 décembre — décision d'architecture CNN en attente
+
+La proposition de coordination est de privilégier le `SimpleCNN` de la PR #36 afin de préserver le checkpoint baseline seed 42 déjà entraîné (91,37 % d'accuracy et NLL 0,2397 annoncés par Aminata). Ces métriques et ce checkpoint restent déclaratifs tant que les artefacts n'ont pas été reçus et vérifiés. Cette proposition n'est pas une validation technique : Elias doit confirmer que le pipeline MC Dropout et Deep Ensembles peut réutiliser strictement cette architecture et ses poids.
+
+**Aucun entraînement des seeds 43 et 44 ne doit commencer avant cet accord.**
+
+Procédure si `SimpleCNN` est confirmé :
+1. Préserver l'implémentation et les noms de paramètres du modèle baseline ; ne pas remplacer silencieusement `src/models/cnn.py`.
+2. Exposer un constructeur commun utilisé par l'entraînement déterministe, MC Dropout et les membres d'ensemble.
+3. Charger le checkpoint seed 42 avec `load_state_dict(..., strict=True)` et vérifier la configuration, le hash du checkpoint, le prétraitement et les indices du split.
+4. Utiliser exactement la même classe de modèle pour les seeds 43 et 44. Pour MC Dropout, conserver les couches non stochastiques en mode évaluation et n'activer que les modules Dropout ; vérifier que le mode déterministe et le mode MC partent du même checkpoint pour chaque seed.
+5. Ajouter des tests de contrat sur les clés et formes du state dict, le chargement strict, les sorties logits et l'activation sélective du dropout.
+
+Si l'adaptation de `SimpleCNN` n'est pas réalisable sans changer son contrat, retenir `DropoutCNN` impose de réentraîner la baseline seed 42 ainsi que les seeds 43 et 44. Les 91,37 % obtenus avec `SimpleCNN` peuvent être documentés comme résultat historique, mais ne doivent pas être comparés directement à MC Dropout/Deep Ensembles exécutés avec une autre architecture.
+
+La PR #33 reste limitée aux contrats, contrôles et à la recette d'intégration. Les modifications de modèle et d'inférence appartiennent aux branches spécialisées d'Aminata et d'Elias ; aucune architecture n'est déclarée commune avant leur confirmation explicite. Après accord, mettre à jour les pins de CI et tester un arbre combiné réel avant fusion.
