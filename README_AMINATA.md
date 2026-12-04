@@ -31,6 +31,8 @@ results/
 
 ## 3. Environnement
 
+Les versions ci-dessous correspondent à l'environnement déclaré pour l'exécution initiale d'Aminata ; elles ne sont pas l'environnement de référence de l'intégration commune :
+
 - Python 3.13.3
 - PyTorch 2.15.0+cpu
 - Torchvision 0.29.2+cpu
@@ -39,11 +41,13 @@ results/
 - Pillow 12.1.0
 - Pytest 9.2.0
 
-Installation des dépendances :
+**Environnement commun de la PR #33 et de la CI :** Python 3.11, PyTorch 2.5.1, torchvision 0.20.1 et NumPy 2.3.5. Pour reproduire les tests d'intégration, utiliser les dépendances racine :
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
+
+Les résultats historiques d'Aminata doivent être interprétés avec leur environnement déclaré ; les expériences comparatives communes devront être relancées dans le même environnement, avec une architecture et des checkpoints validés par l'équipe.
 
 ## 4. Dataset et séparation des données
 
