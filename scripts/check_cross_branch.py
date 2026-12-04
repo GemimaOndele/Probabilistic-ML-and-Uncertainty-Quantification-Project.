@@ -65,9 +65,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='pml-cross-branch-') as temp:
         root = copy_checkout(Path(temp))
         modes = {name: include_sources(repo, root, ref) for name, ref in PINS.items()}
-        # Cross-contract test uses the real #36 dataset module, not a second CNN at the same path.
+        # Cross-contract test uses the real #36 dataset and shared SimpleCNN source without replacing the integration checkout.
         for source, target in [('src/data/aminata_dataset.py','src/data/aminata_dataset.py'),
-                               ('src/models/cnn.py','src/models/aminata_legacy_cnn.py')]:
+                               ('src/models/cnn.py','src/models/aminata_baseline_cnn.py')]:
             destination = root/target
             data = subprocess.check_output(['git','-C',str(repo),'show',f'{BASELINE_PIN}:{source}'])
             if destination.exists() and destination.read_bytes() != data:
