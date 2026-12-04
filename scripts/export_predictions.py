@@ -151,9 +151,6 @@ def main(args: argparse.Namespace) -> None:
     ):
         raise ValueError("les checkpoints ne référencent pas tous le même manifeste")
     expected_hash = next(iter(recorded_hashes), None)
-    if expected_hash is not None and not args.indices:
-        raise ValueError("fournir --indices pour réutiliser le manifeste des checkpoints")
-
     indices_path = Path(args.indices) if args.indices else Path(
         args.indices_default.format(dataset=dataset, seed=args.split_seed)
     )
