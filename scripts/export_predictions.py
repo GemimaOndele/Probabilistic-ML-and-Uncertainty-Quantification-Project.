@@ -42,6 +42,7 @@ from src.data.archives import (
     write_json_exclusive,
 )
 from src.data.splits import load_split_indices, make_splits
+from src.data.checkpoint_compat import checkpoint_split_protocol
 from src.models.cnn import build_model
 from src.uncertainty.mc_dropout import (
     predict_deterministic,
@@ -118,6 +119,7 @@ def main(args: argparse.Namespace) -> None:
         checkpoint_path = Path(args.checkpoint_template.format(dataset=dataset, seed=seed))
         checkpoint = load_checkpoint(checkpoint_path)
         config = checkpoint["config"]
+        protocol = checkpoint_split_protocol(checkpoint)
         checkpoint_dataset = config.get("dataset")
         if (
             not isinstance(checkpoint_dataset, str)
@@ -126,18 +128,23 @@ def main(args: argparse.Namespace) -> None:
             raise ValueError(f"dataset du checkpoint incompatible : {checkpoint_path}")
         if config.get("seed") != seed:
             raise ValueError(f"seed d'entraînement incompatible : {checkpoint_path}")
-        if config.get("split_seed", config.get("seed")) != args.split_seed:
+        if protocol["split_seed"] != args.split_seed:
             raise ValueError(f"seed de split incompatible : {checkpoint_path}")
-        if args.indices and config.get("split_indices_source") == "generated_exploratory":
+        if args.indices and protocol["exploratory"]:
             raise ValueError(
                 f"checkpoint exploratoire incompatible avec le manifeste officiel : {checkpoint_path}"
             )
-        checkpoints.append((seed, checkpoint_path, checkpoint))
+        checkpoints.append((seed, checkpoint_path, checkpoint, protocol))
 
-    checkpoint_hashes = [
-        checkpoint["config"].get("split_indices_sha256")
-        for _, _, checkpoint in checkpoints
-    ]
+    protocols = [protocol for _, _, _, protocol in checkpoints]
+    protocol_keys = {
+        (p["split_seed"], p["val_size"], p["calib_size"], p["manifest_sha256"])
+        for p in protocols
+    }
+    if len(protocol_keys) != 1:
+        raise ValueError("les checkpoints ne partagent pas le même protocole de split")
+    base_protocol = protocols[0]
+    checkpoint_hashes = [protocol["manifest_sha256"] for protocol in protocols]
     recorded_hashes = {value for value in checkpoint_hashes if value is not None}
     if recorded_hashes and (
         len(recorded_hashes) != 1 or any(value is None for value in checkpoint_hashes)
@@ -150,25 +157,24 @@ def main(args: argparse.Namespace) -> None:
     indices_path = Path(args.indices) if args.indices else Path(
         args.indices_default.format(dataset=dataset, seed=args.split_seed)
     )
+    if expected_hash is not None and not args.indices:
+        raise ValueError("fournir --indices pour réutiliser le manifeste des checkpoints")
     splits = make_splits(
         dataset,
         root=args.root,
         seed=args.split_seed,
-        val_size=args.val_size,
-        calib_size=args.calib_size,
+        val_size=base_protocol["val_size"],
+        calib_size=base_protocol["calib_size"],
         indices_path=indices_path,
         load_indices=bool(args.indices),
         expected_indices_sha256=expected_hash,
     )
     split_indices = load_split_indices(indices_path)
     indices_sha = sha256_file(indices_path)
-    for _, checkpoint_path, checkpoint in checkpoints:
-        config = checkpoint["config"]
+    for _, checkpoint_path, checkpoint, protocol in checkpoints:
         if (
-            config.get("val_size", len(splits["validation"]))
-            != len(splits["validation"])
-            or config.get("calib_size", len(splits["calibration"]))
-            != len(splits["calibration"])
+            protocol["val_size"] != len(splits["validation"])
+            or protocol["calib_size"] != len(splits["calibration"])
         ):
             raise ValueError(f"tailles de splits du checkpoint incompatibles : {checkpoint_path}")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -177,7 +183,7 @@ def main(args: argparse.Namespace) -> None:
     env = environment(device)
     commit = git_commit()
 
-    for seed, checkpoint_path, checkpoint in checkpoints:
+    for seed, checkpoint_path, checkpoint, protocol in checkpoints:
         config = checkpoint["config"]
         checkpoint_id = f"{checkpoint_path.stem}@sha256:{sha256_file(checkpoint_path)[:16]}"
         model = build_model(dataset, dropout_p=config["dropout_p"]).to(device)
