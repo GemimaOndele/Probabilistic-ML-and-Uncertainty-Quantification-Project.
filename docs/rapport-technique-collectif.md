@@ -25,8 +25,18 @@ L'organisation du dépôt sépare les contributions données/CNN, modèles proba
 *Figure 2 — Flux de données, prédiction et évaluation ; schéma méthodologique, non résultat expérimental.*
 
 ## 5. Résultats et calibration (2 pages) — Omar, Elias, Aminata
-Tableau final à remplir exclusivement à partir des exports communs : méthode, seed, accuracy, NLL, Brier, ECE, avant/après calibration. Présenter moyenne et écart-type des seeds et différences appariées. La température est ajustée uniquement sur calibration ; pour MC, appliquer la température aux logits de chaque passe avant moyenne des probabilités.
-Résultats exploratoires Fashion-MNIST (Elias, commit 9c08992, test 10 000, seed 42) : déterministe 89,13 %, NLL 0,28969 ; MC Dropout 30 passes 88,79 %, NLL 0,30357. MI moyenne 0,1041 nat sur erreurs contre 0,0416 sur prédictions correctes. Ces chiffres ne démontrent ni amélioration de l’accuracy ni détection fiable au niveau individuel ; mesurer AUROC et recouvrement des distributions. Ne pas substituer ces valeurs aux résultats finaux.
+Les résultats baseline du workflow #37 sont disponibles pour les seeds 43 et 44 :
+
+| Seed | Accuracy validation | Accuracy test officielle | NLL test officielle |
+|---|---:|---:|---:|
+| 43 | 91,87 % | 91,52 % | 0,2423 |
+| 44 | 92,12 % | 91,83 % | 0,2382 |
+
+Sur ces deux seeds seulement, l'accuracy test moyenne est 91,675 % (écart-type population 0,155 point) et la NLL moyenne 0,24024 (écart-type population 0,00209). Les checkpoints ont été chargés strictement avec SimpleCNN et le hash du manifeste inclus correspond au manifeste de split associé. Le checkpoint original seed 42, son historique et ses métriques officielles manquent encore ; les valeurs précédemment annoncées (91,37 % et NLL 0,2397) restent déclaratives. Aucune moyenne à trois seeds n'est donc disponible.
+
+Les résultats exploratoires Fashion-MNIST d'Elias (commit 9c08992, ancien split 50k/5k/5k, seed 42) indiquaient déterministe 89,13 %, NLL 0,28969 et MC Dropout T=30 88,79 %, NLL 0,30357 ; la MI moyenne était rapportée à 0,1041 nat sur erreurs et 0,0416 nat sur prédictions correctes dans l'analyse exploratoire. Ces chiffres concernent un autre protocole et ne doivent pas être combinés avec les résultats baseline seeds 43/44 du split 48k/6k/6k.
+
+Le tableau scientifique final doit être rempli exclusivement à partir des exports communs déterministe/MC appariés pour chaque seed, avec accuracy, NLL, Brier, ECE avant/après calibration, incertitude et différences appariées. La température est ajustée uniquement sur calibration ; pour MC, appliquer la température aux logits de chaque passe avant moyenne des probabilités.
 
 ## 6. Robustesse et coûts (1 page) — Omar, Elias
 Distinguer perturbations de données ID et dataset OOD. Fixer les perturbations et sévérités avant test, puis mesurer dégradation et AUROC/AUPR/FPR95 lorsque pertinent. Préciser classe positive, score et effectifs. Mesurer temps d’inférence et d’entraînement avec matériel, batch size, warm-up et périmètre identiques. Les temps exploratoires des scripts MC et ensemble incluent des étapes différentes et ne sont pas directement comparables. Prédiction conforme uniquement si calibration indépendante disponible.
@@ -63,6 +73,10 @@ Le fichier [timing.json d'Elias](https://github.com/GemimaOndele/Probabilistic-M
 
 ### 2 décembre — baseline déclarée par Aminata
 La PR #36 (31533b1) publie le code de prétraitement stratifié et du CNN. Aminata annonce sur WhatsApp une accuracy de 91,37 %, NLL 0,2397 et 7,24 s pour 10 000 images test (seed 42, 10 epochs). Ces mesures ne sont pas reproduites indépendamment et ne doivent pas être comparées directement aux résultats MC exploratoires d'Elias : architecture, splits, checkpoints et périmètre de chronométrage différents. La matrice de confusion, les courbes et les métriques par classe restent à récupérer auprès de l'auteur. Les seeds 43 et 44 ne sont pas attestées par ce message.
+
+
+### Mise à jour du 4 décembre 2026 — état des preuves
+Les expériences baseline seeds 43 et 44 sont terminées (PR #37, run 47307793824). Elles ne remplacent pas la seed 42 historique. Les sorties déterministe/MC finales, les résultats OOD/shift, la calibration et les coûts homogènes restent à fournir par les responsables scientifiques. Le présent fichier demeure un brouillon : ne pas exporter en rapport officiel avant validation des sections, références, tableaux et figures par toute l'équipe.
 
 
 ### Mise à jour du 4 décembre 2026 — état des preuves
