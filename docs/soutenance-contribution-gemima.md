@@ -1,6 +1,6 @@
 # Soutenance — préparation de la contribution de Gémima
 
-Durée collective prévue : 10 minutes. Soutenance le 7 décembre 2026. Ce document prépare la partie architecture/intégration ; il n'annonce aucun résultat scientifique non validé.
+Durée collective prévue : 10 minutes. Soutenance le 7 décembre 2026. Ce document prépare la partie architecture/intégration ; il distingue les validations logicielles des résultats scientifiques et les checkpoints originaux de la campagne réentraînée.
 
 ## Répartition proposée à confirmer en équipe
 | Temps | Intervenant proposé | Sujet |
@@ -24,7 +24,7 @@ J'ai ajouté une commande d'évaluation qui relie ces archives aux modules de l'
 
 Pour vérifier les interfaces avant les fusions, nous exécutons les tests des trois branches dans une combinaison temporaire, à partir de révisions précises. Les tests vérifient notamment que le dropout varie entre les passes, que BatchNorm conserve ses statistiques et qu'un changement des labels test ne modifie pas la température. Ces tests logiciels ne démontrent pas la qualité du modèle : ils démontrent le comportement du code dans les cas testés.
 
-Enfin, chaque exécution conserve sa configuration et ses empreintes de fichiers. L'outil de livraison assemble le code, le rapport et les résultats explicitement choisis, puis vérifie l'intégrité du ZIP. »
+Enfin, chaque exécution conserve sa configuration et ses empreintes de fichiers. L'outil de livraison assemble le code, le rapport et les résultats explicitement choisis, puis vérifie l'intégrité du ZIP. Le 5 décembre, les trois checkpoints OneDrive originaux et leurs manifestes ont été contrôlés ; les empreintes des manifestes diffèrent uniquement par CRLF/LF. Cette vérification a chargé les poids strictement, mais n'a pas relancé l'inférence sur les images test. Les chiffres détaillés de la PR #38 proviennent d'une campagne réentraînée distincte : il faut garder les deux provenances séparées. »
 
 ## Démonstration — environ 30 secondes
 1. Ouvrir la page HTML locale préparée avec `experiment.demo` avant de prendre la parole.
@@ -40,11 +40,12 @@ Enfin, chaque exécution conserve sa configuration et ses empreintes de fichiers
 | Pourquoi des identifiants ? | Pour vérifier l'ordre des images, les correspondances et les chevauchements déclarés entre splits. |
 | Qu'est-ce que prouvent les tests ? | Le comportement du code et des interfaces dans les cas contrôlés ; pas la validité de toutes les hypothèses scientifiques. |
 | Pourquoi une calibration conforme indépendante ? | La température est déjà un paramètre ajusté sur sa calibration ; le score conforme doit ensuite être calibré sur des données réservées indépendantes. |
-| Peut-on appeler ces résultats définitifs ? | Seulement après validation du dataset, des splits, des checkpoints et de la reproduction des expériences. |
+| Peut-on appeler ces résultats définitifs ? | Il faut préciser la campagne. Les métriques des checkpoints originaux ont été relues depuis leurs fichiers, sans nouvelle inférence test ; les tableaux détaillés de #38 proviennent d'une campagne réentraînée. Ne pas les mélanger. |
 
 ## Avant la répétition
-- Utiliser le nombre de tests confirmé par la dernière CI, sans additionner la suite du socle à la suite combinée qui l'inclut déjà.
+- Utiliser le nombre de tests confirmé par la dernière CI ; le run 47550772594 est déclenché sur la dernière tête documentaire et doit être vérifié avant de citer un statut. Ne pas additionner les matrices de tests qui se recouvrent.
 - Remplacer l'exemple synthétique par l'archive validée, ou garder une mention explicite de son caractère illustratif.
 - Vérifier le nom du dataset, les seeds, le nombre de passes, le matériel, les durées et les chiffres des slides.
 - Préparer une copie locale du HTML et une capture de secours ; tester l'ouverture hors ligne.
 - Faire une répétition chronométrée et confirmer la répartition de parole avec le groupe.
+- Ne pas annoncer la PR #33 comme fusionnée : elle reste ouverte ; les demandes de revue sont renouvelées et la CI de la dernière tête documentaire est en cours.
