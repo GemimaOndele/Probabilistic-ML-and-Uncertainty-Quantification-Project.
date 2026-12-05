@@ -1,0 +1,77 @@
+name: Elias MC Dropout and OOD-shift experiments
+
+on:
+  push:
+    branches:
+      - feature/probabilistic-models
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  mc-ood:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-probabilistic-models.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.5.1+cpu torchvision==0.20.1+cpu --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-probabilistic-models.txt
+      - name: Download baseline seeds 43 and 44 and frozen split
+        uses: actions/download-artifact@v4
+        with:
+          name: fashion-mnist-simplecnn-seeds-43-44
+          path: baseline-artifact
+          repository: GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project.
+          run-id: 47307793824
+          github-token: ${{ github.token }}
+      - name: Prepare official inputs
+        run: |
+          set -euo pipefail
+          mkdir -p results/checkpoints results/splits
+          cp baseline-artifact/checkpoints/baseline_aminata_fashion-mnist_seed43.pt results/checkpoints/
+          cp baseline-artifact/checkpoints/baseline_aminata_fashion-mnist_seed44.pt results/checkpoints/
+          cp baseline-artifact/splits/aminata_fashion-mnist_80-10-10_seed42.json results/splits/
+          sha256sum results/splits/aminata_fashion-mnist_80-10-10_seed42.json
+      - name: Download Fashion-MNIST and MNIST
+        run: |
+          python - <<'PY'
+          from torchvision import datasets
+          datasets.FashionMNIST(root="data/raw", train=False, download=True)
+          datasets.MNIST(root="data/raw", train=False, download=True)
+          PY
+          python scripts/download_datasets.py --datasets fashion-mnist --root data/raw --manifest results/data_manifest.json
+      - name: Run MC exports T=30 (seeds 43 and 44)
+        run: |
+          python scripts/export_predictions.py \
+            --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
+            --seeds 43 44 --mc-passes 30 \
+            --checkpoint-template results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt \
+            --out-dir results/mc-exports-seeds43-44
+      - name: Run OOD and distribution shift (seeds 43 and 44)
+        run: |
+          python scripts/run_ood_shift.py \
+            --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
+            --seeds 43 44 --mc-passes 30 \
+            --checkpoint-template results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt \
+            --out-dir results/ood-shift-seeds43-44
+      - name: Upload experiment outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elias-mc-ood-fashion-mnist-seeds43-44
+          path: |
+            results/mc-exports-seeds43-44/
+            results/ood-shift-seeds43-44/
+          if-no-files-found: warn
+          retention-days: 30
