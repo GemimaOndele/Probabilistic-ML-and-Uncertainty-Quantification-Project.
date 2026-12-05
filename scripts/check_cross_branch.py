@@ -66,6 +66,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='pml-cross-branch-') as temp:
         root = copy_checkout(Path(temp))
         modes = {name: include_sources(repo, root, ref) for name, ref in PINS.items()}
+        # Include every scientific branch in the same source tree. The overlap guard
+        # rejects differing implementations rather than silently replacing them.
+        modes['baseline'] = include_sources(repo, root, BASELINE_PIN)
         # Cross-contract test uses the real #36 dataset and shared SimpleCNN source without replacing the integration checkout.
         for source, target in [('src/data/aminata_dataset.py','src/data/aminata_dataset.py'),
                                ('src/models/cnn.py','src/models/aminata_baseline_cnn.py')]:
@@ -97,7 +100,8 @@ def main():
             print(baseline_run.stdout, end=''); print(baseline_run.stderr, end='', file=sys.stderr)
         passed = run.returncode == 0 and baseline_run.returncode == 0
         summary = {'schema_version':1, 'status':'passed' if passed else 'failed',
-                   'scientific_results':False, 'source_revisions':{**PINS,'baseline':BASELINE_PIN,'historical_baseline':HISTORICAL_BASELINE_PIN}, 'source_modes':{**modes,'baseline':baseline_mode},
+                   'scientific_results':False, 'source_revisions':{**PINS,'baseline':BASELINE_PIN,'historical_baseline':HISTORICAL_BASELINE_PIN}, 'source_modes':modes, 'baseline_only_mode':baseline_mode,
+                   'verification_scope':'joint_source_overlay_and_baseline_only_not_a_git_merge',
                    'architecture_status':'shared_simplecnn_architecture; strict_checkpoint_load_still_requires_real_seed42_artifact',
                    'baseline_pytest_output':baseline_run.stdout,
                    'integration_base_commit':git('rev-parse', 'HEAD'),

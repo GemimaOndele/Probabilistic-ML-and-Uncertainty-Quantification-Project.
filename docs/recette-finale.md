@@ -126,3 +126,6 @@ Le générateur et le vérificateur contrôlent l'intégrité et l'inventaire ; 
 - [ ] Dépôt du 5 décembre et préparation de la soutenance du 7 décembre 2026.
 
 **Règle de publication :** ne présenter aucun résultat exploratoire, aucune moyenne à deux seeds et aucun test synthétique comme une validation scientifique finale à trois seeds.
+
+## 8. Contrôle de clôture — 5 décembre
+La CI du commit b023aa4 a réussi (run 47324354357 : 157/184/160 tests dans les anciennes matrices). Le contrôle interbranches inclut maintenant les sources épinglées #34, #35 et #36 dans un seul arbre temporaire, en plus de la matrice baseline isolée et des tests de compatibilité historique. Les recouvrements différents restent refusés. Ce contrôle ne fusionne aucune branche et ne vérifie pas les conflits hors src/tests/scripts (workflow, README, résultats) ; une CI après les fusions autorisées reste obligatoire. La PR expérimentale #37 a deux contrôles réussis et doit être revue séparément ; conserver ses artefacts. Aucun entraînement supplémentaire ni validation scientifique n'est revendiqué par cette modification.

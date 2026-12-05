@@ -70,3 +70,21 @@ def test_pending_pin_includes_scripts_imported_by_tests(history,tmp_path):
     root=copy_sources(repo,tmp_path)
     assert cross.include_sources(repo,root,pin)=='pinned_overlay'
     assert (root/'scripts/science_cli.py').read_text()=='value = 42\n'
+
+
+def test_two_pending_pins_share_identical_module_without_overwriting(history,tmp_path):
+    repo,first=history
+    git(repo,'checkout','science')
+    git(repo,'checkout','-qb','second')
+    (repo/'src/other.py').write_text('v = 2\n')
+    git(repo,'add','.'); git(repo,'commit','-qm','second sources')
+    second=git(repo,'rev-parse','HEAD')
+    git(repo,'checkout','integration')
+    root=copy_sources(repo,tmp_path)
+    assert cross.include_sources(repo,root,first)=='pinned_overlay'
+    assert cross.include_sources(repo,root,second)=='pinned_overlay'
+    assert (root/'src/model.py').read_text()=='v = 1\n'
+    assert (root/'src/other.py').read_text()=='v = 2\n'
+    (root/'src/model.py').write_text('conflict = True\n')
+    with pytest.raises(RuntimeError,match='overlapping'):
+        cross.include_sources(repo,root,second)
