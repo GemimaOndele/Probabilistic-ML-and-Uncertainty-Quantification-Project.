@@ -1,36 +1,37 @@
 # Recette finale et passage de relais
 
-**Version de référence — 4 décembre 2026.** Cette recette remplace les consignes historiques devenues obsolètes dans les notes datées précédentes. Elle décrit l'état connu du dépôt et les contrôles restant à effectuer avant le rendu du 5 décembre.
+**Version de référence — 5 décembre 2026.** Cette recette remplace les consignes historiques devenues obsolètes dans les notes datées précédentes. Elle décrit l'état connu du dépôt et les contrôles restant à effectuer avant le rendu officiel du dimanche 6 décembre 2026 à 19 h (Paris).
 
 ## 1. État de l'intégration
 
-| Élément | État au 4 décembre |
+| Élément | État au 5 décembre |
 |---|---|
-| PR #33 — intégration | Ouverte ; CI du run 47311933262 réussie ; nouvelles approbations Elias/Omar attendues |
-| PR #34 — modèles probabilistes | Ouverte ; architecture SimpleCNN harmonisée dans la tête examinée ; expériences appariées finales à produire |
+| PR #33 — intégration | Ouverte ; CI de la tête `b41cc75` réussie (run 47509712161) ; approbations indépendantes Elias/Omar toujours attendues |
+| PR #34 — modèles probabilistes | Ouverte ; architecture SimpleCNN harmonisée ; exports déterministe/MC appariés finaux, OOD/shift et revue encore nécessaires |
 | PR #35 — évaluation/robustesse | Fusionnée dans `dev` |
-| PR #36 — données et baseline | Ouverte ; validation collective et revue encore nécessaires |
-| PR #37 — entraînements baseline seeds 43/44 | Workflow terminé ; PR expérimentale ouverte ; artefacts disponibles |
+| PR #36 — données et baseline | Ouverte ; revue et validation collective encore nécessaires |
+| PR #37 — entraînements baseline seeds 43/44 | Workflow terminé ; PR expérimentale ouverte ; artefacts seeds 43/44 disponibles |
 | PR `dev` vers `main` | À créer après intégration et validation de l'arbre final |
 
-La CI de #33 rapporte 157 tests du checkout, 184 tests de la matrice probabiliste et 160 tests de la matrice baseline. Ces ensembles peuvent se recouvrir et ne constituent pas un total de tests distincts. Les matrices ne remplacent pas une CI sur l'arbre réellement fusionné ni les expériences scientifiques réelles.
+La CI la plus récente de la tête #33 (`b41cc75`, run 47509712161) est réussie. La description de la PR rapporte également des contrôles combinés des sources #34/#35/#36 et une démonstration synthétique hors ligne. Les jeux de tests des différentes matrices peuvent se recouvrir et ne doivent pas être additionnés comme un total de tests distincts. Cette CI ne remplace pas une CI sur l'arbre réellement fusionné ni les expériences scientifiques sur données réelles.
 
 ## 2. Architecture et données de référence
 
-L'architecture commune retenue dans les dernières révisions examinées est SimpleCNN. Les branches baseline et probabiliste exposent le même modèle ; le pipeline probabiliste adapte le chargement des métadonnées et charge les poids strictement. Les tests de compatibilité couvrent des poids synthétiques et le rejet de tenseurs incompatibles. Ils ne remplacent pas le chargement du véritable checkpoint historique seed 42.
+L'architecture commune retenue dans les dernières révisions examinées est SimpleCNN. Les branches baseline et probabiliste exposent le même modèle ; le pipeline probabiliste adapte le chargement des métadonnées et charge les poids strictement. Les tests de compatibilité couvrent des poids synthétiques et le rejet de tenseurs incompatibles. Selon l'actualisation de la PR #33 du 5 décembre, les trois checkpoints 42/43/44 ont été reçus et chargés strictement dans SimpleCNN ; des essais synthétiques forward/dropout ont également réussi sous PyTorch 2.10.0 CPU. Ce contrôle de compatibilité ne remplace pas les inférences déterministe/MC sur les images réelles ni leur évaluation scientifique.
 
 Le protocole de référence est Fashion-MNIST avec séparation stratifiée 48 000 / 6 000 / 6 000 du pool d'entraînement et test officiel de 10 000 images. La seed de split est 42 ; les seeds d'entraînement attendues sont 42, 43 et 44. MC Dropout doit utiliser T=30. Les expériences déterministe et MC d'une même seed doivent partir du même checkpoint, des mêmes identifiants, labels, ordre des classes et prétraitements.
 
-### Baseline réellement disponible
+### Baseline — artefacts des trois seeds disponibles
 
 | Seed | Accuracy validation | Accuracy test officielle | NLL test officielle |
 |---|---:|---:|---:|
-| 43 | 91,87 % | 91,52 % | 0,2423 |
-| 44 | 92,12 % | 91,83 % | 0,2382 |
+| 42 | non renseignée dans les artefacts résumés | 91,37 % | 0,23971 |
+| 43 | 91,87 % | 91,52 % | 0,24232 |
+| 44 | 92,12 % | 91,83 % | 0,23815 |
 
-Les deux checkpoints seed 43/44 ont été chargés strictement avec SimpleCNN ; le hash du manifeste inclus dans l'artefact correspond au manifeste de split associé. Pour ces deux seeds seulement, l'accuracy test moyenne est 91,675 % (écart-type population 0,155 point) et la NLL moyenne 0,24024 (écart-type population 0,00209).
+Selon l'actualisation de la PR #33 du 5 décembre, les artefacts checkpoint, historique, métriques et manifeste de la seed 42 ont été reçus. Les manifestes seed 42 et seeds 43/44 portent les mêmes indices ordonnés (seule différence CRLF/LF) ; les indices sont disjoints et couvrent 60 000 exemples, et les 10 000 identifiants de test sont uniques. Le chargement strict des trois checkpoints dans SimpleCNN et les essais synthétiques forward/dropout ont réussi sous PyTorch 2.10.0 CPU. Aucune nouvelle inférence sur les images test n'a été effectuée dans cette vérification ; la confirmation des fichiers originaux par Aminata et la production des sorties déterministe/MC appariées restent nécessaires.
 
-**Blocage seed 42 :** le checkpoint SimpleCNN original, son historique d'entraînement et ses métriques officielles ne sont pas présents dans les artefacts du dépôt examinés. Les valeurs annoncées précédemment (91,37 % d'accuracy et NLL 0,2397) restent déclaratives tant que les fichiers sources n'ont pas été transmis et contrôlés. Ne pas produire de moyenne à trois seeds en les substituant manuellement.
+Sur les trois seeds, l'accuracy test moyenne descriptive est 91,573 % (écart-type échantillonnal : 0,235 point) et la NLL moyenne 0,24006 (écart-type échantillonnal : 0,00211). La seed 42 a été entraînée sous PyTorch 2.15.0+cpu, contre PyTorch 2.5.1+cpu pour les seeds 43/44 ; le contrôle de chargement/forward/dropout synthétique a été exécuté sous PyTorch 2.10.0 CPU. Cette différence d'environnement doit être explicitée dans l'analyse de reproductibilité. Les statistiques ci-dessus synthétisent les fichiers reçus et ne constituent pas une nouvelle inférence indépendante sur le test.
 
 ## 3. Précontrôle des splits et des archives
 
@@ -79,8 +80,8 @@ La température est ajustée uniquement sur le split de calibration. La prédict
 
 ## 5. Répartition des dernières actions
 
-1. **Aminata :** transmettre le checkpoint, l'historique, les métriques test et le manifeste originaux de la seed 42 ; vérifier les empreintes et le chargement strict.
-2. **Elias :** produire les exports déterministes et MC appariés pour les trois seeds avec SimpleCNN et T=30 ; fournir les artefacts OOD/shift nécessaires à Omar ; synchroniser et finaliser #34.
+1. **Aminata :** confirmer la provenance et l'originalité des fichiers seed 42 transmis (checkpoint, historique, métriques test et manifeste) ; confirmer les empreintes et les versions logicielles de l'entraînement.
+2. **Elias :** contrôler le kit de travail seed 42 et sa copie dérivée (provenance et tenseurs inchangés), puis produire les exports déterministes et MC appariés pour les trois seeds avec SimpleCNN et T=30 ; fournir les artefacts OOD/shift nécessaires à Omar ; synchroniser et finaliser #34.
 3. **Omar :** exécuter l'évaluation sur les archives réelles, finaliser calibration, métriques, incertitude, robustesse/OOD, coûts, tableaux et figures ; effectuer les revues demandées.
 4. **Gémima :** maintenir la cohérence des contrats et de la recette, intégrer les preuves documentaires, vérifier la CI sur l'arbre réellement fusionné et préparer la procédure de livraison.
 5. **Équipe :** approuver les PR, résoudre les éventuels conflits, fusionner les contributions autorisées vers `dev`, vérifier `dev`, puis ouvrir et valider la PR vers `main`.
@@ -116,18 +117,18 @@ Le générateur et le vérificateur contrôlent l'intégrité et l'inventaire ; 
 
 ## 7. Critères de sortie
 
-- [ ] Checkpoint et manifeste seed 42 reçus, empreintes et chargement strict vérifiés.
-- [ ] Trois seeds baseline et sorties déterministes/MC appariées vérifiées.
+- [ ] Artefacts seed 42 reçus ; fichiers originaux confirmés par Aminata ; manifeste, empreintes, provenance et différence de versions PyTorch documentés.
+- [ ] Baseline trois seeds documentée ; sorties déterministe/MC appariées sur données réelles disponibles et contrôlées.
 - [ ] Calibration, métriques, incertitude, OOD/shift et coûts consolidés à partir des exports réels.
 - [ ] CI réussie sur l'arbre réellement fusionné dans `dev`.
 - [ ] Revues indépendantes et PR vers `main` approuvées.
 - [ ] Rapport PDF relu, figures et références vérifiées, pagination conforme.
 - [ ] ZIP généré, vérifié, extrait et testé dans un environnement neuf.
-- [ ] Dépôt du 5 décembre et préparation de la soutenance du 7 décembre 2026.
+- [ ] Dépôt officiel du dimanche 6 décembre 2026 à 19 h (Paris) et préparation de la soutenance du 7 décembre 2026.
 
 **Règle de publication :** ne présenter aucun résultat exploratoire, aucune moyenne à deux seeds et aucun test synthétique comme une validation scientifique finale à trois seeds.
 
 ## 8. Contrôle de clôture — 5 décembre
-La CI du commit `a0cabefacb84f2bafff01ee1a7b401261657165a` est réussie : run [47497380479](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./actions/runs/47497380479), job `tests` terminé avec succès. Les étapes validées comprennent l'installation des dépendances, `pip check`, `compileall`, `pytest`, le contrôle d'environnement, les tests combinés des modules épinglés #34/#35/#36, la génération de la démonstration hors ligne et le contrôle des fichiers de répétition. L'artefact `integration-verification` a été publié par ce run.
+La CI de la tête actuelle de la PR #33, commit `b41cc759d4cf2aca14d79e771e93f571c4027cd7`, est réussie : run [47509712161](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./actions/runs/47509712161), job `tests` terminé avec succès. Selon le compte rendu de la PR, `pytest`, `check_environment.py`, le contrôle combiné des sources épinglées #34/#35/#36, la démonstration synthétique hors ligne, la vérification des supports et la publication de l'artefact ont réussi. Cette CI valide le checkout de la PR, pas une fusion Git réelle ni les résultats scientifiques.
 
-Le contrôle interbranches inclut les sources épinglées #34, #35 et #36 dans un seul arbre temporaire, en plus de la matrice baseline isolée et des tests de compatibilité historique. Les recouvrements différents restent refusés. Ce contrôle ne fusionne aucune branche et ne vérifie pas les conflits hors src/tests/scripts (workflow, README, résultats) ; une CI après les fusions autorisées reste obligatoire. La PR expérimentale #37 a deux contrôles réussis et doit être revue séparément ; conserver ses artefacts. Aucun entraînement supplémentaire ni validation scientifique n'est revendiqué par cette modification.
+Le contrôle interbranches inclut les sources épinglées #34, #35 et #36 dans un seul arbre temporaire, en plus de la matrice baseline isolée et des tests de compatibilité historique. Les recouvrements différents restent refusés. Ce contrôle ne fusionne aucune branche et ne vérifie pas les conflits hors src/tests/scripts (workflow, README, résultats) ; une CI après les fusions autorisées reste obligatoire. La PR expérimentale #37 reste ouverte et doit être revue séparément ; conserver ses artefacts. Aucun entraînement supplémentaire ni validation scientifique n'est revendiqué par ce contrôle.
