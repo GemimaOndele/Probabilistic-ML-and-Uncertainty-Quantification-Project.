@@ -50,13 +50,15 @@ correspondent pas. Les fins de ligne sont résolues explicitement : le manifeste
 pour empreinte `193e69f8…bacc` et le même contenu en CRLF `da37638c…9341`, c'est-à-dire
 l'empreinte du manifeste original sous Windows. Le champ `manifest_hash_form` de chaque
 checkpoint indique la forme reconnue. Cette campagne a tourné sur la fusion locale (commit `5006e77`, non publié) de `dev`
-avec les têtes #33 `e2b33bf`, #36 `bc30a9c`, #37 `174ed8e`, #34 `df4aa78` et #38 `2455ed0` ; l'empreinte du script (`8dee23b7…`) est celle de `scripts/run_final_evaluation.py` sur cette PR.
+avec les têtes #33 `e2b33bf`, #36 `bc30a9c`, #37 `174ed8e`, #34 `df4aa78` et #38 `2455ed0` ; l'empreinte du script (`8dee23b7…`) est celle de `scripts/run_final_evaluation.py` au commit `2455ed0` (seuls la docstring et les exemples ont changé depuis).
 
 **Relancer sur les checkpoints originaux** (kit OneDrive de Gémima), dans des dossiers neufs :
 ```bash
+# depuis la racine du dépôt, kit extrait dans originaux/
 python scripts/run_final_evaluation.py --campaign originaux-onedrive \
-    --checkpoint-dir <kit>/checkpoints --manifest <kit>/aminata_fashion-mnist_80-10-10_seed42.json \
-    --history-dir <kit>/historiques \
+    --checkpoint-dir originaux/checkpoints \
+    --manifest originaux/splits/aminata_fashion-mnist_80-10-10_seed42.json \
+    --history-dir originaux/historiques --mc-passes 30 \
     --out results/final/evaluation-originaux --predictions-dir results/predictions/originaux-onedrive
 ```
 Sans `--history-dir`, les temps d'entraînement sont marqués « non renseigné » : les temps des

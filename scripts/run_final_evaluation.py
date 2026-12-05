@@ -21,10 +21,14 @@ manifeste de split validé (80/10/10, seed de split 42), le script :
 Dépendances : ``src.models.cnn.build_model`` (SimpleCNN, PR #34/#36) et
 ``src.data.aminata_dataset`` (PR #36). Exemple ::
 
-    python scripts/run_final_evaluation.py \
-        --checkpoint-dir results/checkpoints \
-        --manifest results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
-        --out results/final/evaluation --mc-passes 30
+    python scripts/run_final_evaluation.py --campaign originaux-onedrive \
+        --checkpoint-dir originaux/checkpoints \
+        --manifest originaux/splits/aminata_fashion-mnist_80-10-10_seed42.json \
+        --history-dir originaux/historiques --mc-passes 30 \
+        --out results/final/evaluation-originaux \
+        --predictions-dir results/predictions/originaux-onedrive
+
+``--campaign`` est obligatoire ; ``--out`` et ``--predictions-dir`` doivent être neufs.
 """
 from __future__ import annotations
 
