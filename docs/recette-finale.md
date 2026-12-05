@@ -6,10 +6,10 @@
 
 | Élément | État au 5 décembre |
 |---|---|
-| PR #33 — intégration | Ouverte ; CI de la tête `b41cc75` réussie (run 47509712161) ; approbations indépendantes Elias/Omar toujours attendues |
-| PR #34 — modèles probabilistes | Ouverte ; MC T=30 seeds 43/44 exporté par le run 47528830781 ; OOD/shift toujours en cours au dernier contrôle ; seed 42 d'entraînement et exports appariés finaux encore nécessaires |
+| PR #33 — intégration | Ouverte ; CI `b41cc75` réussie (run 47509712161) ; approbation Omar ultérieurement invalidée par des commits documentaires, nouvelle revue à demander |
+| PR #34 — modèles probabilistes | Ouverte ; synchronisation et revue finale nécessaires ; exports déterministe/MC appariés sur les checkpoints originaux et OOD/shift à confirmer |
 | PR #35 — évaluation/robustesse | Fusionnée dans `dev` |
-| PR #36 — données et baseline | Ouverte ; revue et validation collective encore nécessaires |
+| PR #36 — données et baseline | Ouverte ; approbation sur `bc30a9c` rapportée dans la revue d'Omar ; fusion réelle encore nécessaire |
 | PR #37 — entraînements baseline seeds 43/44 | Workflow terminé ; PR expérimentale ouverte ; artefacts seeds 43/44 disponibles |
 | PR `dev` vers `main` | À créer après intégration et validation de l'arbre final |
 
@@ -17,7 +17,7 @@ La CI de la tête #33 avant la correction de provenance était réussie. Après 
 
 ## 2. Architecture et données de référence
 
-L'architecture commune retenue dans les dernières révisions examinées est SimpleCNN. Les branches baseline et probabiliste exposent le même modèle ; le pipeline probabiliste adapte le chargement des métadonnées et charge les poids strictement. Les tests de compatibilité couvrent des poids synthétiques et le rejet de tenseurs incompatibles. Les checkpoints d'entraînement seeds 43/44 sont présents dans l'archive disponible et ont été chargés strictement ; le checkpoint d'entraînement seed 42 n'est pas présent dans les archives actuellement accessibles. Le manifeste partagé utilise `split_seed=42`, ce qui désigne la seed du découpage et non la seed d'entraînement du modèle. Ce contrôle de compatibilité ne remplace pas les inférences déterministe/MC sur les images réelles ni leur évaluation scientifique.
+L'architecture commune retenue dans les dernières révisions examinées est SimpleCNN. Les branches baseline et probabiliste exposent le même modèle ; le pipeline probabiliste adapte le chargement des métadonnées et charge les poids strictement. Les tests de compatibilité couvrent des poids synthétiques et le rejet de tenseurs incompatibles. Les artefacts OneDrive du 5 décembre sont signalés comme contenant les trois checkpoints, historiques et métriques originaux ; les trois checkpoints ont été chargés strictement dans SimpleCNN. Le manifeste partagé utilise `split_seed=42`, ce qui désigne la seed du découpage et non la seed d'entraînement du modèle. Ce contrôle de compatibilité ne remplace pas les inférences déterministe/MC sur les images réelles ni leur évaluation scientifique.
 
 Le protocole de référence est Fashion-MNIST avec séparation stratifiée 48 000 / 6 000 / 6 000 du pool d'entraînement et test officiel de 10 000 images. La seed de split est 42 ; les seeds d'entraînement attendues sont 42, 43 et 44. MC Dropout doit utiliser T=30. Les expériences déterministe et MC d'une même seed doivent partir du même checkpoint, des mêmes identifiants, labels, ordre des classes et prétraitements.
 
@@ -29,9 +29,9 @@ Le protocole de référence est Fashion-MNIST avec séparation stratifiée 48 00
 | 43 | 91,87 % | 91,52 % | 0,24232 |
 | 44 | 92,12 % | 91,83 % | 0,23815 |
 
-L'archive accessible contient le manifeste commun (split seed 42), les checkpoints d'entraînement seeds 43/44 et leurs métriques. Elle ne contient pas le checkpoint, l'historique ni les métriques sources du modèle entraîné avec la seed 42 ; l'artefact GitHub 47307793824 ne contient lui aussi que les seeds 43/44. Les deux checkpoints disponibles référencent le SHA-256 du manifeste `193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc`. Le chargement strict de ces deux checkpoints et des essais synthétiques forward/dropout ont réussi sous PyTorch 2.10.0 CPU. Aucune nouvelle inférence sur les images test n'a été effectuée dans cette vérification ; la production des sorties déterministe/MC appariées reste nécessaire.
+Les artefacts OneDrive contrôlés le 5 décembre contiennent les trois checkpoints, historiques et métriques originaux. Les manifestes des seeds 42/43/44 ont les mêmes indices ordonnés ; seul le format CRLF/LF diffère (SHA-256 CRLF `da37638cfd4f1cd30d2f324b8428cfa7be56f1c4117118b2e6d18cd9b3e19341`, LF `193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc`). Les trois checkpoints ont été chargés strictement dans SimpleCNN. Aucune nouvelle inférence sur les images test n'a été effectuée dans cette vérification ; les exports déterministe/MC appariés restent à confirmer.
 
-Sur les deux seeds vérifiables (43/44), l'accuracy test moyenne descriptive est 91,675 % (écart-type échantillonnal : 0,219 point) et la NLL moyenne 0,24024 (écart-type échantillonnal : 0,00295). Ces valeurs sont descriptives et ne remplacent pas l'évaluation appariée déterministe/MC. Aucune statistique à trois seeds ne doit être publiée avant réception et validation du checkpoint d'entraînement seed 42, de son historique et de ses métriques sources.
+Sur les deux seeds vérifiables (43/44), l'accuracy test moyenne descriptive est 91,675 % (écart-type échantillonnal : 0,219 point) et la NLL moyenne 0,24024 (écart-type échantillonnal : 0,00295). Ces valeurs sont descriptives et ne remplacent pas l'évaluation appariée déterministe/MC. Les statistiques recalculées depuis les matrices de confusion des checkpoints originaux sont 91,37 %, 91,52 % et 91,83 % (moyenne 91,573 %, écart-type échantillonnal 0,235 point) ; les NLL des JSON sont 0,23971, 0,24232 et 0,23815. Elles ne constituent pas une nouvelle inférence sur les images test.
 
 ## 3. Précontrôle des splits et des archives
 
