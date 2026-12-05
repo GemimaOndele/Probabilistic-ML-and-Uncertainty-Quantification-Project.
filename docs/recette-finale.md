@@ -17,11 +17,11 @@ La CI la plus récente de la tête #33 (`b41cc75`, run 47509712161) est réussie
 
 ## 2. Architecture et données de référence
 
-L'architecture commune retenue dans les dernières révisions examinées est SimpleCNN. Les branches baseline et probabiliste exposent le même modèle ; le pipeline probabiliste adapte le chargement des métadonnées et charge les poids strictement. Les tests de compatibilité couvrent des poids synthétiques et le rejet de tenseurs incompatibles. Selon l'actualisation de la PR #33 du 5 décembre, les trois checkpoints 42/43/44 ont été reçus et chargés strictement dans SimpleCNN ; des essais synthétiques forward/dropout ont également réussi sous PyTorch 2.10.0 CPU. Ce contrôle de compatibilité ne remplace pas les inférences déterministe/MC sur les images réelles ni leur évaluation scientifique.
+L'architecture commune retenue dans les dernières révisions examinées est SimpleCNN. Les branches baseline et probabiliste exposent le même modèle ; le pipeline probabiliste adapte le chargement des métadonnées et charge les poids strictement. Les tests de compatibilité couvrent des poids synthétiques et le rejet de tenseurs incompatibles. Les checkpoints d'entraînement seeds 43/44 sont présents dans l'archive disponible et ont été chargés strictement ; le checkpoint d'entraînement seed 42 n'est pas présent dans les archives actuellement accessibles. Le manifeste partagé utilise `split_seed=42`, ce qui désigne la seed du découpage et non la seed d'entraînement du modèle. Ce contrôle de compatibilité ne remplace pas les inférences déterministe/MC sur les images réelles ni leur évaluation scientifique.
 
 Le protocole de référence est Fashion-MNIST avec séparation stratifiée 48 000 / 6 000 / 6 000 du pool d'entraînement et test officiel de 10 000 images. La seed de split est 42 ; les seeds d'entraînement attendues sont 42, 43 et 44. MC Dropout doit utiliser T=30. Les expériences déterministe et MC d'une même seed doivent partir du même checkpoint, des mêmes identifiants, labels, ordre des classes et prétraitements.
 
-### Baseline — artefacts des trois seeds disponibles
+### Baseline — artefacts vérifiables (seeds d'entraînement 43/44)
 
 | Seed | Accuracy validation | Accuracy test officielle | NLL test officielle |
 |---|---:|---:|---:|
@@ -29,9 +29,9 @@ Le protocole de référence est Fashion-MNIST avec séparation stratifiée 48 00
 | 43 | 91,87 % | 91,52 % | 0,24232 |
 | 44 | 92,12 % | 91,83 % | 0,23815 |
 
-Selon l'actualisation de la PR #33 du 5 décembre, les artefacts checkpoint, historique, métriques et manifeste de la seed 42 ont été reçus. Les manifestes seed 42 et seeds 43/44 portent les mêmes indices ordonnés (seule différence CRLF/LF) ; les indices sont disjoints et couvrent 60 000 exemples, et les 10 000 identifiants de test sont uniques. Le chargement strict des trois checkpoints dans SimpleCNN et les essais synthétiques forward/dropout ont réussi sous PyTorch 2.10.0 CPU. Aucune nouvelle inférence sur les images test n'a été effectuée dans cette vérification ; la confirmation des fichiers originaux par Aminata et la production des sorties déterministe/MC appariées restent nécessaires.
+L'archive accessible contient le manifeste commun (split seed 42), les checkpoints d'entraînement seeds 43/44 et leurs métriques. Elle ne contient pas le checkpoint, l'historique ni les métriques sources du modèle entraîné avec la seed 42 ; l'artefact GitHub 47307793824 ne contient lui aussi que les seeds 43/44. Les deux checkpoints disponibles référencent le SHA-256 du manifeste `193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc`. Le chargement strict de ces deux checkpoints et des essais synthétiques forward/dropout ont réussi sous PyTorch 2.10.0 CPU. Aucune nouvelle inférence sur les images test n'a été effectuée dans cette vérification ; la production des sorties déterministe/MC appariées reste nécessaire.
 
-Sur les trois seeds, l'accuracy test moyenne descriptive est 91,573 % (écart-type échantillonnal : 0,235 point) et la NLL moyenne 0,24006 (écart-type échantillonnal : 0,00211). La seed 42 a été entraînée sous PyTorch 2.15.0+cpu, contre PyTorch 2.5.1+cpu pour les seeds 43/44 ; le contrôle de chargement/forward/dropout synthétique a été exécuté sous PyTorch 2.10.0 CPU. Cette différence d'environnement doit être explicitée dans l'analyse de reproductibilité. Les statistiques ci-dessus synthétisent les fichiers reçus et ne constituent pas une nouvelle inférence indépendante sur le test.
+Sur les deux seeds vérifiables (43/44), l'accuracy test moyenne descriptive est 91,675 % (écart-type échantillonnal : 0,219 point) et la NLL moyenne 0,24024 (écart-type échantillonnal : 0,00295). Ces valeurs sont descriptives et ne remplacent pas l'évaluation appariée déterministe/MC. Aucune statistique à trois seeds ne doit être publiée avant réception et validation du checkpoint d'entraînement seed 42, de son historique et de ses métriques sources.
 
 ## 3. Précontrôle des splits et des archives
 
@@ -80,8 +80,8 @@ La température est ajustée uniquement sur le split de calibration. La prédict
 
 ## 5. Répartition des dernières actions
 
-1. **Aminata :** confirmer la provenance et l'originalité des fichiers seed 42 transmis (checkpoint, historique, métriques test et manifeste) ; confirmer les empreintes et les versions logicielles de l'entraînement.
-2. **Elias :** contrôler le kit de travail seed 42 et sa copie dérivée (provenance et tenseurs inchangés), puis produire les exports déterministes et MC appariés pour les trois seeds avec SimpleCNN et T=30 ; fournir les artefacts OOD/shift nécessaires à Omar ; synchroniser et finaliser #34.
+1. **Aminata :** transmettre le checkpoint original du modèle entraîné avec la seed 42, son historique, ses métriques test et les métadonnées de provenance ; confirmer les empreintes et les versions logicielles de l'entraînement.
+2. **Elias :** dès réception du checkpoint d'entraînement seed 42, contrôler sa provenance et l'intégrité de la copie de travail ; produire les exports déterministes et MC appariés pour les trois seeds avec SimpleCNN et T=30. En attendant, finaliser et documenter les expériences disponibles pour les seeds 43/44, dont OOD/shift, puis synchroniser #34.
 3. **Omar :** exécuter l'évaluation sur les archives réelles, finaliser calibration, métriques, incertitude, robustesse/OOD, coûts, tableaux et figures ; effectuer les revues demandées.
 4. **Gémima :** maintenir la cohérence des contrats et de la recette, intégrer les preuves documentaires, vérifier la CI sur l'arbre réellement fusionné et préparer la procédure de livraison.
 5. **Équipe :** approuver les PR, résoudre les éventuels conflits, fusionner les contributions autorisées vers `dev`, vérifier `dev`, puis ouvrir et valider la PR vers `main`.
@@ -117,7 +117,7 @@ Le générateur et le vérificateur contrôlent l'intégrité et l'inventaire ; 
 
 ## 7. Critères de sortie
 
-- [ ] Artefacts seed 42 reçus ; fichiers originaux confirmés par Aminata ; manifeste, empreintes, provenance et différence de versions PyTorch documentés.
+- [ ] Checkpoint d'entraînement seed 42, historique et métriques sources reçus ; fichiers originaux confirmés par Aminata ; empreintes, provenance et version PyTorch documentées.
 - [ ] Baseline trois seeds documentée ; sorties déterministe/MC appariées sur données réelles disponibles et contrôlées.
 - [ ] Calibration, métriques, incertitude, OOD/shift et coûts consolidés à partir des exports réels.
 - [ ] CI réussie sur l'arbre réellement fusionné dans `dev`.
