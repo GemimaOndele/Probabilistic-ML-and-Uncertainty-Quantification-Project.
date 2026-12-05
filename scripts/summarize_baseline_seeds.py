@@ -112,7 +112,7 @@ def main() -> None:
         ),
     }
     (out / f"summary_seeds_{seed_label}.json").write_text(
-        json.dumps(report, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
     print(json.dumps(report, indent=2))
 
