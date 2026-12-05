@@ -14,8 +14,8 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import datasets, transforms
 from torchvision.transforms import functional as TF
 from src.data.checkpoint_compat import checkpoint_split_protocol
-from src.models.cnn import build_model
-from src.uncertainty.mc_dropout import entropy, predict_mc
+from src.models.cnn import build_model, mc_dropout_mode
+from src.uncertainty.mc_dropout import entropy
 
 MEAN, STD = (0.2860,), (0.3530,)
 
@@ -56,10 +56,25 @@ def collect(ds, batch, limit):
     return torch.cat(xs), np.concatenate(ys).astype(np.int64)
 
 def mc(model, x, t, batch, seed):
+    """Vectorized MC Dropout: T independent input copies share one batched forward.
+
+    SimpleCNN has dropout only in its classifier and BatchNorm is absent, so
+    batching the T copies preserves independent dropout masks per example while
+    avoiding T Python-level forward loops. Outputs retain the [T, N, K] contract.
+    """
     torch.manual_seed(seed)
     start = time.perf_counter()
-    p = predict_mc(model, x, num_samples=t, batch_size=batch, device="cpu", num_classes=10)
-    return p, time.perf_counter() - start
+    model.to("cpu").eval()
+    n = len(x)
+    probs = np.empty((t, n, 10), dtype=np.float32)
+    with torch.no_grad(), mc_dropout_mode(model):
+        for offset in range(0, n, batch):
+            xb = x[offset:offset + batch]
+            b = len(xb)
+            repeated = xb.unsqueeze(0).expand(t, *xb.shape).reshape(t * b, *xb.shape[1:])
+            logits = model(repeated)
+            probs[:, offset:offset + b, :] = torch.softmax(logits, dim=-1).reshape(t, b, 10).cpu().numpy()
+    return probs, time.perf_counter() - start
 
 def summarize(p, y):
     mean = p.mean(0); pred = mean.argmax(1); n = len(y)
@@ -169,7 +184,7 @@ def main():
     p.add_argument("--checkpoint-template", default="results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt")
     p.add_argument("--seeds", type=int, nargs="+", default=[42,43,44])
     p.add_argument("--mc-passes", type=int, default=30)
-    p.add_argument("--batch-size", type=int, default=1024)
+    p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--limit", type=int, default=None, help="smoke test only; not final")
     p.add_argument("--out-dir", type=Path, default=Path("results/ood-shift"))
     a = p.parse_args()
