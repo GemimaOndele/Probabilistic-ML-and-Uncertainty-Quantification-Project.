@@ -1,5 +1,7 @@
 import numpy as np
-from scripts.run_ood_shift import auc, average_precision, detection
+import torch
+from torch import nn
+from scripts.run_ood_shift import auc, average_precision, detection, mc
 
 
 def test_perfect_ood_separation():
@@ -12,3 +14,15 @@ def test_perfect_ood_separation():
 
 def test_ood_auc_ties_are_half():
     assert auc(np.array([0.5, 0.5]), np.array([0.5, 0.5])) == 0.5
+
+
+def test_vectorized_mc_dropout_shape_and_probabilities():
+    torch.manual_seed(7)
+    model = nn.Sequential(
+        nn.Flatten(), nn.Linear(4, 8), nn.ReLU(), nn.Dropout(p=0.5), nn.Linear(8, 3)
+    )
+    x = torch.rand(5, 1, 2, 2)
+    probs, _ = mc(model, x, t=4, batch=2, seed=13)
+    assert probs.shape == (4, 5, 3)
+    assert np.allclose(probs.sum(axis=-1), 1.0, atol=1e-6)
+    assert np.isfinite(probs).all()
