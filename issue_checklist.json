@@ -1,9 +1,9 @@
 {
-  "issue_5": "Dataset comparison and decision: recommendation Fashion-MNIST; team approval pending.",
-  "issue_6": "EDA script and class/sample visualizations; run after dataset download.",
-  "issue_7": "Stratified 80/10/10 split, stable IDs, disjointness checks and manifest.",
-  "issue_8": "Short literature/source note based on project Sources spreadsheet; references need final verification.",
-  "issue_9": "Training uses the project's existing DropoutCNN from PR #34; no duplicate model file added.",
+  "issue_5": "Dataset comparison and decision: Fashion-MNIST selected; team approval/status recorded in the experiment configuration.",
+  "issue_6": "EDA script and class/sample visualizations; generated after dataset download.",
+  "issue_7": "Stratified 80/10/10 split, stable sample IDs, disjointness checks and versioned manifest.",
+  "issue_8": "Short literature/source note based on the project Sources spreadsheet; references require final verification.",
+  "issue_9": "Training uses the shared SimpleCNN implementation in src/models/cnn.py; the same architecture and state-dict contract are used by the probabilistic branch and MC Dropout.",
   "issue_10": "Training script records seed, config, best validation checkpoint and history.",
-  "issue_11": "Validation metrics are recorded; official test evaluation should be done only after model/protocol freeze."
+  "issue_11": "Validation metrics are recorded; official test evaluation is performed only after model/protocol freeze."
 }
