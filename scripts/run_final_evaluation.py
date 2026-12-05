@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import subprocess
 import json
 import platform
 import statistics
@@ -47,7 +49,7 @@ from src.evaluation.cost import benchmark_inference, count_parameters
 from src.evaluation.metrics import uncertainty_decomposition
 from src.evaluation.shift import PERTURBATIONS, SEVERITIES, perturb
 from src.evaluation.metrics import evaluate_mc
-from src.data.aminata_dataset import DATASET_INFO, manifest_sha256
+from src.data.aminata_dataset import DATASET_INFO
 from src.models.cnn import build_model, mc_dropout_mode
 
 METHODS = ("deterministic", "mc_dropout")
@@ -71,6 +73,61 @@ def normalize(x: np.ndarray, mean, std) -> torch.Tensor:
     m = np.asarray(mean, np.float32).reshape(1, -1, 1, 1)
     s = np.asarray(std, np.float32).reshape(1, -1, 1, 1)
     return torch.from_numpy((x - m) / s)
+
+
+# ----------------------------------------------------------------------------- provenance
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def accepted_manifest_hashes(path: Path) -> dict[str, str]:
+    """Empreintes acceptées du manifeste : fichier tel quel, version LF et version CRLF.
+
+    Le contenu JSON (indices compris) est identique ; seules les fins de ligne
+    diffèrent entre Windows et Linux. La forme qui correspond est enregistrée.
+    """
+    raw = path.read_bytes()
+    lf = raw.replace(b"\r\n", b"\n")
+    return {"as_is": sha256_bytes(raw), "lf": sha256_bytes(lf),
+            "crlf": sha256_bytes(lf.replace(b"\n", b"\r\n"))}
+
+
+def validate_checkpoint(ckpt: dict, path: Path, dataset: str, seed: int, manifest: dict,
+                        hashes: dict[str, str]) -> str:
+    """Refuse un checkpoint sans métadonnées complètes ou d'un autre protocole.
+
+    Renvoie la forme d'empreinte (as_is, lf ou crlf) qui correspond au manifeste."""
+    cfg, meta = ckpt.get("config") or {}, ckpt.get("dataset_metadata") or {}
+    problems = []
+    if cfg.get("dataset") != dataset or meta.get("dataset") != dataset:
+        problems.append(f"dataset {cfg.get('dataset')!r}/{meta.get('dataset')!r} != {dataset!r}")
+    if cfg.get("seed") != seed:
+        problems.append(f"seed {cfg.get('seed')!r} != {seed}")
+    if cfg.get("split_seed") != manifest.get("split_seed"):
+        problems.append(f"split_seed {cfg.get('split_seed')!r} != {manifest.get('split_seed')!r}")
+    if meta.get("split_sizes") != manifest.get("split_sizes"):
+        problems.append("split_sizes différents du manifeste")
+    sha = meta.get("split_manifest_sha256")
+    form = next((k for k, v in hashes.items() if v == sha), None)
+    if sha is None:
+        problems.append("split_manifest_sha256 absent")
+    elif form is None:
+        problems.append(f"split_manifest_sha256 {sha} ne correspond au manifeste ni en LF ni en CRLF")
+    if problems:
+        raise SystemExit(f"checkpoint refusé ({path}) : " + "; ".join(problems))
+    return form
+
+
+def git_commit() -> str | None:
+    try:
+        root = Path(__file__).resolve().parents[1]
+        commit = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True,
+                                         stderr=subprocess.DEVNULL).strip()
+        dirty = subprocess.run(["git", "-C", str(root), "diff", "--quiet", "HEAD", "--", "src", "scripts"],
+                               stderr=subprocess.DEVNULL).returncode != 0
+        return commit + ("-dirty" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
 
 # ----------------------------------------------------------------------------- inférence
@@ -204,22 +261,43 @@ def main(argv=None):
     ap.add_argument("--checkpoint-dir", default="results/checkpoints")
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
     ap.add_argument("--manifest", default="results/splits/aminata_fashion-mnist_80-10-10_seed42.json")
-    ap.add_argument("--history-dir", default="results")
+    ap.add_argument("--history-dir", default=None,
+                    help="historiques d'entraînement de CES checkpoints ; sans lui, temps d'entraînement non renseigné")
+    ap.add_argument("--campaign", required=True,
+                    help="nom de la campagne, ex. reentraine-omar ou originaux-onedrive (dans summary.json)")
     ap.add_argument("--mc-passes", type=int, default=30)
     ap.add_argument("--shift-per-class", type=int, default=200,
                     help="images test par classe pour la robustesse (sous-ensemble fixe)")
     ap.add_argument("--alpha", type=float, default=0.1)
     ap.add_argument("--out", default="results/final/evaluation")
-    ap.add_argument("--predictions-dir", default="results/predictions/final")
+    ap.add_argument("--predictions-dir", default=None,
+                    help="dossier neuf des archives .npz ; défaut results/predictions/<campagne>")
     ap.add_argument("--threads", type=int, default=None)
     args = ap.parse_args(argv)
     if args.threads:
         torch.set_num_threads(args.threads)
 
-    out, pred_dir = Path(args.out), Path(args.predictions_dir)
-    if out.exists():
-        raise SystemExit(f"{out} existe déjà : choisir un autre --out")
+    out = Path(args.out)
+    pred_dir = Path(args.predictions_dir or f"results/predictions/{args.campaign}")
+    for path, flag in ((out, "--out"), (pred_dir, "--predictions-dir")):
+        if path.exists():
+            raise SystemExit(f"{path} existe déjà : choisir un autre {flag} (aucun écrasement)")
+    hashes = accepted_manifest_hashes(Path(args.manifest))
+    manifest_check = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    checkpoints = {}
+    for seed in args.seeds:  # validation complète avant tout calcul
+        path = Path(args.checkpoint_dir) / f"baseline_aminata_{args.dataset}_seed{seed}.pt"
+        ckpt = torch.load(path, map_location="cpu", weights_only=True)
+        form = validate_checkpoint(ckpt, path, args.dataset, seed, manifest_check, hashes)
+        checkpoints[seed] = {"path": str(path), "sha256": sha256_bytes(path.read_bytes()),
+                             "manifest_hash_form": form, "checkpoint": ckpt}
+        if args.history_dir is not None:
+            hist = Path(args.history_dir) / f"aminata_train_{args.dataset}_seed{seed}.json"
+            if not hist.exists():
+                raise SystemExit(f"historique absent : {hist} (retirer --history-dir pour l'ignorer)")
+            checkpoints[seed]["history"] = str(hist)
     out.mkdir(parents=True)
+    pred_dir.mkdir(parents=True)
     t_start = time.perf_counter()
 
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
@@ -240,12 +318,7 @@ def main(argv=None):
     models, results, ens = {}, {m: {} for m in METHODS}, {k: [] for k in splits}
     costs, shift_rows, per_seed_scores = {}, [], None
     for seed in args.seeds:
-        ckpt_path = Path(args.checkpoint_dir) / f"baseline_aminata_{args.dataset}_seed{seed}.pt"
-        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-        meta = ckpt.get("dataset_metadata", {})
-        if meta.get("split_manifest_sha256") not in (None, manifest_sha256(args.manifest)):
-            print(f"[avertissement] seed {seed} : empreinte du manifeste différente "
-                  "(fins de ligne CRLF/LF possibles) ; indices utilisés : --manifest")
+        ckpt = checkpoints[seed].pop("checkpoint")
         model = build_model(args.dataset, dropout_p=ckpt["config"].get("dropout_p", 0.25))
         model.load_state_dict(ckpt["model_state_dict"], strict=True)
         model.eval()
@@ -273,8 +346,10 @@ def main(argv=None):
 
         # Coûts d'inférence sur les 10 000 images test (CPU).
         xt = splits["test"][0]
-        hist = Path(args.history_dir) / f"aminata_train_{args.dataset}_seed{seed}.json"
-        train_s = json.loads(hist.read_text())["training_seconds"] if hist.exists() else None
+        train_s = None
+        if "history" in checkpoints[seed]:
+            hist = Path(checkpoints[seed]["history"])
+            train_s = json.loads(hist.read_text(encoding="utf-8"))["training_seconds"]
         costs[seed] = {
             "parameters": count_parameters(model), "train_time_s": train_s,
             "deterministic": benchmark_inference(lambda x: logits_of(model, x), xt, n_repeats=3),
@@ -364,14 +439,16 @@ def main(argv=None):
         cost_table.append({
             "method": method,
             "parameters": costs[args.seeds[0]]["parameters"],
-            "train_time_s": mean_std([c["train_time_s"] for c in costs.values() if c["train_time_s"]]),
+            "train_time_s": (mean_std([c["train_time_s"] for c in costs.values()])
+                             if all(c["train_time_s"] is not None for c in costs.values()) else None),
             "forward_passes": 1 if method == "deterministic" else args.mc_passes,
             "ms_per_image": mean_std([c[method]["ms_per_image"] for c in costs.values()]),
         })
     cost_table.append({
         "method": f"deep_ensemble (M={len(models)})",
         "parameters": costs[args.seeds[0]]["parameters"] * len(models),
-        "train_time_s": {"mean": sum(c["train_time_s"] or 0 for c in costs.values()), "std": 0.0, "n": 1},
+        "train_time_s": ({"mean": sum(c["train_time_s"] for c in costs.values()), "std": 0.0, "n": 1}
+                         if all(c["train_time_s"] is not None for c in costs.values()) else None),
         "forward_passes": len(models),
         "ms_per_image": {"mean": ens_cost["ms_per_image"], "std": 0.0, "n": 1},
     })
@@ -409,6 +486,8 @@ def main(argv=None):
         w.writerows(shift_rows)
 
     lines = ["# Résultats de l'évaluation finale", "",
+             f"Campagne : **{args.campaign}** (commit `{git_commit()}`), checkpoints : "
+             + ", ".join(f"seed {s} `{c['sha256'][:12]}`" for s, c in checkpoints.items()) + ".", "",
              f"Fashion-MNIST, SimpleCNN, seeds {args.seeds}, split 80/10/10 (seed 42), "
              f"test officiel 10 000 images, MC Dropout T={args.mc_passes}. "
              "Moyenne ± écart-type échantillonnal sur les seeds (Deep Ensemble : une seule valeur).", "",
@@ -443,12 +522,14 @@ def main(argv=None):
               "|---|---|---|---|---|"]
     for r in cost_table:
         lines.append(f"| {r['method']} | {r['parameters']:,} | {r['forward_passes']} | "
-                     f"{fmt(r['train_time_s'], 1)} | {fmt(r['ms_per_image'], 4)} |")
+                     f"{fmt(r['train_time_s'], 1) if r['train_time_s'] else 'non renseigné'} | {fmt(r['ms_per_image'], 4)} |")
     (out / "RESULTATS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     summary = {
+        "campaign": args.campaign, "code_commit": git_commit(),
         "dataset": args.dataset, "seeds": args.seeds, "mc_passes": args.mc_passes,
-        "manifest": str(args.manifest), "manifest_sha256": manifest_sha256(args.manifest),
+        "manifest": str(args.manifest), "manifest_sha256": hashes,
+        "checkpoints": checkpoints, "predictions_dir": str(pred_dir),
         "protocol": {
             "temperature_scaling_fit": "validation (6 000)",
             "conformal_fit": "calibration (6 000), indépendante",
