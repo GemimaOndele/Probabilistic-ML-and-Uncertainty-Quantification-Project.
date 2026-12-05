@@ -1,6 +1,6 @@
 # Contribution de Gémima — architecture, intégration et reproductibilité
 
-**État arrêté au 4 décembre 2026 — document de contribution pour le rapport collectif (#27).**
+**État arrêté au 5 décembre 2026 — document de contribution pour le rapport collectif (#27).**
 
 ## 1. Périmètre et organisation
 
@@ -27,13 +27,13 @@ La contribution comprend des tests unitaires des contrats et des tests de compat
 
 Ces ensembles peuvent se recouvrir : ils ne doivent pas être additionnés comme un total de tests distincts. Les combinaisons isolées contrôlent les interfaces, mais ne remplacent ni une fusion Git réelle ni la recette scientifique sur les données finales. La PR #34 a également publié un run CI réussi (97 tests) et la PR #36 un run réussi (71 tests), selon les preuves référencées dans les descriptions de ces PR.
 
-La PR #35 d'Omar a été fusionnée dans `dev`. Au dernier état examiné, les PR #33, #34 et #36 restent ouvertes et soumises aux revues et validations requises. La PR #37 porte le workflow expérimental des seeds 43 et 44 ; elle ne doit pas être confondue avec une fusion de la contribution baseline.
+La PR #35 d'Omar a été fusionnée dans `dev`. Au dernier état examiné, les PR #33, #34, #36, #37 et #38 restent ouvertes. La revue d'Omar sur #33 approuve les corrections de code, mais cette approbation a été invalidée par des commits documentaires ultérieurs ; une nouvelle revue est donc à demander sur la tête courante. La PR #36 est indiquée comme approuvée sur `bc30a9c` dans la revue d'Omar. La PR #38 reste en draft. La PR #37 porte le workflow expérimental des seeds 43 et 44.
 
 ## 4. Architecture CNN commune et compatibilité des checkpoints
 
 Après les divergences initiales entre les implémentations SimpleCNN et DropoutCNN, l'intégration documentée au 4 décembre retient SimpleCNN comme architecture partagée par les branches baseline et probabiliste. Les branches #34 et #36 exposent le même fichier de modèle dans les révisions citées par la PR #33. La PR #34 adapte la lecture des métadonnées de split et les scripts d'inférence pour réutiliser le manifeste de données d'Aminata. Les chargements de checkpoints utilisent `strict=True`.
 
-La CI teste le chargement strict de poids synthétiques et le rejet de tenseurs incompatibles. Ces tests vérifient le contrat logiciel ; ils ne certifient pas le chargement du véritable checkpoint historique seed 42. Ce checkpoint, son historique et ses métriques originales ne sont pas présents dans les artefacts du dépôt examinés. Les valeurs seed 42 annoncées par Aminata (91,37 % d'accuracy et NLL 0,2397) restent donc déclaratives jusqu'à réception et vérification des fichiers originaux.
+La CI teste le chargement strict de poids synthétiques et le rejet de tenseurs incompatibles. Le 5 décembre, les artefacts OneDrive originaux des trois seeds (checkpoints, historiques, métriques) ont été signalés comme reçus et contrôlés au niveau des fichiers. Les manifestes des seeds 42/43/44 ont les mêmes indices ordonnés ; seul le format de fin de ligne diffère (SHA-256 CRLF `da37638cfd4f1cd30d2f324b8428cfa7be56f1c4117118b2e6d18cd9b3e19341`, LF `193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc`). Les trois checkpoints ont été chargés strictement dans SimpleCNN. Les accuracies recalculées depuis les matrices de confusion sont 91,37 %, 91,52 % et 91,83 % ; les NLL présentes dans les JSON sont 0,23971, 0,24232 et 0,23815. Cette vérification n'a pas relancé l'inférence sur les images test avec les checkpoints originaux.
 
 ## 5. Expériences baseline disponibles
 
@@ -44,7 +44,7 @@ Le workflow référencé par la PR #37 a terminé avec succès pour les seeds 43
 | 43 | 91,87 % | 91,52 % | 0,2423 |
 | 44 | 92,12 % | 91,83 % | 0,2382 |
 
-Pour ces deux seeds seulement, l'accuracy test moyenne est de 91,675 % (écart-type population : 0,155 point) et la NLL moyenne de 0,24024 (écart-type population : 0,00209). Il s'agit d'une synthèse à deux seeds, pas d'une estimation sur trois seeds. Ne pas compléter artificiellement la seed 42 avec les valeurs annoncées oralement.
+Pour les trois checkpoints originaux, les accuracies recalculées depuis les matrices de confusion sont 91,37 %, 91,52 % et 91,83 % (moyenne 91,573 %, écart-type échantillonnal 0,235 point). Les NLL reportées dans les JSON sont 0,23971, 0,24232 et 0,23815. Il s'agit d'une vérification des artefacts et d'une relecture de métriques enregistrées, pas d'une nouvelle inférence sur les images test.
 
 Les résultats exploratoires antérieurs de la branche probabiliste (notamment le protocole 50k/5k/5k et les mesures déterministe/MC sur seed 42) ne sont pas directement comparables aux résultats baseline 43/44 du protocole 48k/6k/6k. Ils doivent rester identifiés comme exploratoires et ne pas être intégrés à une moyenne commune.
 
