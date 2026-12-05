@@ -129,6 +129,16 @@ def run_seed(args, seed, manifest_sha, fashion_raw, mnist_raw):
         m["mc_forward_seconds"] = seconds; m["severity"] = severity
         key = name if severity == 0 else f"{name}_severity_{severity}"
         conditions[key] = m
+        # Persist partial evidence after each completed condition so a runner
+        # interruption never discards all previously computed OOD/shift metrics.
+        partial = {"seed": seed, "mc_passes": args.mc_passes,
+                   "checkpoint_sha256": hashlib.sha256(ckpt_path.read_bytes()).hexdigest(),
+                   "split_manifest_sha256": manifest_sha, "conditions": conditions}
+        (out / f"seed-{seed}-ood-shift-progress.json").write_text(
+            json.dumps(partial, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        print(f"[seed {seed}] completed {key}: accuracy={m['accuracy']:.5f}, "
+              f"NLL={m['nll']:.5f}, ECE15={m['ece_15_bins']:.5f}, "
+              f"MI={m['mean_mutual_information_nats']:.5f}", flush=True)
         if name == "clean":
             score_id = scores
             np.savez_compressed(out/f"seed-{seed}-id-test-scores.npz",
@@ -159,10 +169,12 @@ def main():
     p.add_argument("--checkpoint-template", default="results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt")
     p.add_argument("--seeds", type=int, nargs="+", default=[42,43,44])
     p.add_argument("--mc-passes", type=int, default=30)
-    p.add_argument("--batch-size", type=int, default=256)
+    p.add_argument("--batch-size", type=int, default=1024)
     p.add_argument("--limit", type=int, default=None, help="smoke test only; not final")
     p.add_argument("--out-dir", type=Path, default=Path("results/ood-shift"))
     a = p.parse_args()
+    # Keep CPU execution predictable on the two-vCPU GitHub-hosted runner.
+    torch.set_num_threads(2)
     if a.mc_passes != 30: raise ValueError("final protocol requires exactly T=30")
     if a.limit is not None and a.limit <= 0: raise ValueError("--limit must be positive")
     manifest = json.loads(a.indices.read_text(encoding="utf-8"))
