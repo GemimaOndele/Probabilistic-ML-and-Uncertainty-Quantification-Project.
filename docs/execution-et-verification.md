@@ -16,6 +16,8 @@ L'environnement commun documenté est Python 3.11, PyTorch 2.5.1, torchvision 0.
 
 ## 2. Vérification du socle et des interfaces interbranches
 
+**Preuve CI vérifiée le 5 décembre 2026 :** le commit `a0cabefacb84f2bafff01ee1a7b401261657165a` a passé le run [47497380479](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./actions/runs/47497380479). Le job `tests` est terminé avec succès, y compris `pip check`, `compileall`, `pytest`, le contrôle d'environnement, les tests combinés des sources scientifiques épinglées #34/#35/#36 et la génération de la démonstration hors ligne. Cette preuve concerne la tête de la PR #33 ; elle ne remplace pas une CI sur l'arbre final après fusion Git réelle ni la validation des expériences scientifiques.
+
 ```bash
 python -m pytest tests -q
 python scripts/check_cross_branch.py --output results/integration-check.json
