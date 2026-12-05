@@ -7,13 +7,13 @@
 | Élément | État au 5 décembre |
 |---|---|
 | PR #33 — intégration | Ouverte ; CI de la tête `b41cc75` réussie (run 47509712161) ; approbations indépendantes Elias/Omar toujours attendues |
-| PR #34 — modèles probabilistes | Ouverte ; architecture SimpleCNN harmonisée ; exports déterministe/MC appariés finaux, OOD/shift et revue encore nécessaires |
+| PR #34 — modèles probabilistes | Ouverte ; MC T=30 seeds 43/44 exporté par le run 47528830781 ; OOD/shift toujours en cours au dernier contrôle ; seed 42 d'entraînement et exports appariés finaux encore nécessaires |
 | PR #35 — évaluation/robustesse | Fusionnée dans `dev` |
 | PR #36 — données et baseline | Ouverte ; revue et validation collective encore nécessaires |
 | PR #37 — entraînements baseline seeds 43/44 | Workflow terminé ; PR expérimentale ouverte ; artefacts seeds 43/44 disponibles |
 | PR `dev` vers `main` | À créer après intégration et validation de l'arbre final |
 
-La CI la plus récente de la tête #33 (`b41cc75`, run 47509712161) est réussie. La description de la PR rapporte également des contrôles combinés des sources #34/#35/#36 et une démonstration synthétique hors ligne. Les jeux de tests des différentes matrices peuvent se recouvrir et ne doivent pas être additionnés comme un total de tests distincts. Cette CI ne remplace pas une CI sur l'arbre réellement fusionné ni les expériences scientifiques sur données réelles.
+La CI de la tête #33 avant la correction de provenance était réussie. Après les corrections de ce document, le nouveau run 47529938404 est en cours ; attendre sa conclusion avant de déclarer la tête actuelle verte. La description de la PR rapporte également des contrôles combinés des sources #34/#35/#36 et une démonstration synthétique hors ligne. Les jeux de tests des différentes matrices peuvent se recouvrir et ne doivent pas être additionnés comme un total de tests distincts. Cette CI ne remplace pas une CI sur l'arbre réellement fusionné ni les expériences scientifiques sur données réelles.
 
 ## 2. Architecture et données de référence
 
@@ -73,7 +73,7 @@ Le dossier de sortie doit être nouveau. Le batch contrôle les archives, agrèg
 - accuracy, NLL, Brier et ECE, avant et après calibration ;
 - entropie prédictive, entropie attendue et information mutuelle pour les méthodes stochastiques ;
 - résultats appariés par seed, moyenne et écart-type ;
-- robustesse aux perturbations et détection OOD/shift, avec populations, scores, classes positives et effectifs clairement indiqués ;
+- robustesse aux perturbations et détection OOD/shift : le protocole actuel couvre bruit gaussien, rotation, contraste et flou à trois niveaux, plus MNIST comme OOD sémantique ; scores entropie prédictive, MI et 1-confiance maximale, AUROC/AP/FPR95 ; résultats encore en cours dans le run 47528830781 ;
 - temps d'entraînement et d'inférence mesurés dans des conditions comparables.
 
 La température est ajustée uniquement sur le split de calibration. La prédiction conforme reste désactivée tant qu'un jeu de calibration indépendant de celui utilisé pour régler la température n'est pas disponible ou qu'une méthode distincte n'est pas justifiée. Les résultats exploratoires issus de l'ancien split 50k/5k/5k ne doivent pas être agrégés avec les résultats du protocole 48k/6k/6k.
