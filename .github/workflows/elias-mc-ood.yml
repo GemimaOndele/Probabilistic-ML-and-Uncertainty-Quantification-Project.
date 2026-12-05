@@ -63,7 +63,8 @@ jobs:
             --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
             --seeds 43 44 --mc-passes 30 \
             --checkpoint-template results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt \
-            --batch-size 1024 \\\n            --out-dir results/ood-shift-seeds43-44
+            --batch-size 1024 \\
+            --out-dir results/ood-shift-seeds43-44
       - name: Upload experiment outputs
         if: always()
         uses: actions/upload-artifact@v4
