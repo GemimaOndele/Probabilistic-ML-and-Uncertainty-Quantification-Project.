@@ -527,6 +527,7 @@ def main(argv=None):
 
     summary = {
         "campaign": args.campaign, "code_commit": git_commit(),
+        "script_sha256": sha256_bytes(Path(__file__).read_bytes()),
         "dataset": args.dataset, "seeds": args.seeds, "mc_passes": args.mc_passes,
         "manifest": str(args.manifest), "manifest_sha256": hashes,
         "checkpoints": checkpoints, "predictions_dir": str(pred_dir),
