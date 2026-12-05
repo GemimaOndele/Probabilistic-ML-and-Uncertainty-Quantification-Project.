@@ -65,6 +65,92 @@ jobs:
             --checkpoint-template results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt \
             --batch-size 256 \
             --out-dir results/ood-shift-seeds43-44
+      - name: Validate experiment outputs
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import math
+          from pathlib import Path
+          import numpy as np
+
+          root = Path("results")
+          mc_dir = root / "mc-exports-seeds43-44"
+          ood_dir = root / "ood-shift-seeds43-44"
+          manifest_path = mc_dir / "manifest.json"
+          ood_path = ood_dir / "ood_shift_summary.json"
+          assert manifest_path.is_file(), f"missing {manifest_path}"
+          assert ood_path.is_file(), f"missing {ood_path}"
+
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          assert manifest["dataset"] == "Fashion-MNIST"
+          assert manifest["split_seed"] == 42
+          assert manifest["status"] == "exploratory_pending_dataset_validation_issue_5_11"
+          runs = manifest["runs"]
+          expected = {(seed, method) for seed in (43, 44) for method in ("deterministic", "mc_dropout")}
+          actual = {(row["training_seed"], row["method"]) for row in runs}
+          assert actual == expected, f"unexpected MC export matrix: {actual}"
+          expected_manifest_sha = "193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc"
+
+          for row in runs:
+              seed, method = row["training_seed"], row["method"]
+              calibration = mc_dir / row["calibration"]
+              test = mc_dir / row["test"]
+              assert calibration.is_file() and test.is_file(), f"missing archive for seed={seed}, method={method}"
+              for split_name, archive_path, n_expected in (
+                  ("calibration", calibration, 6000),
+                  ("test", test, 10000),
+              ):
+                  expected_sha = row["sha256"][split_name]
+                  actual_sha = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+                  assert actual_sha == expected_sha, f"SHA-256 mismatch: {archive_path}"
+                  with np.load(archive_path, allow_pickle=False) as archive:
+                      ids = archive["sample_ids"]
+                      labels = archive["labels"]
+                      assert ids.shape == (n_expected,) and len(set(ids.tolist())) == n_expected
+                      assert labels.shape == (n_expected,) and np.all((labels >= 0) & (labels < 10))
+                      key = "mc_probs" if method == "mc_dropout" else "probs"
+                      probs = archive[key]
+                      expected_shape = (30, n_expected, 10) if method == "mc_dropout" else (n_expected, 10)
+                      assert probs.shape == expected_shape, f"bad shape in {archive_path}: {probs.shape}"
+                      assert np.isfinite(probs).all(), f"non-finite probabilities in {archive_path}"
+                      assert np.allclose(probs.sum(axis=-1), 1.0, atol=1e-4), f"probabilities not normalized: {archive_path}"
+                  metadata_path = mc_dir / f"seed-{seed}-{method}-{split_name}-metadata.json"
+                  assert metadata_path.is_file(), f"missing metadata: {metadata_path}"
+                  metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                  assert metadata["training_seed"] == seed and metadata["method"] == method
+                  assert metadata["split"] == split_name and metadata["num_examples"] == n_expected
+                  assert metadata["provenance"]["split_indices_sha256"] == expected_manifest_sha
+                  assert metadata["status"] == "exploratory_pending_dataset_validation_issue_5_11"
+                  assert metadata["num_passes"] == (30 if method == "mc_dropout" else 1)
+
+          ood = json.loads(ood_path.read_text(encoding="utf-8"))
+          assert ood["status"] == "pending_seed42_provenance_confirmation"
+          assert ood["protocol"]["mc_passes"] == 30
+          per_seed = ood["per_seed"]
+          assert [row["seed"] for row in per_seed] == [43, 44]
+          required_conditions = {"clean", "mnist_ood"} | {
+              f"{kind}_severity_{severity}"
+              for kind in ("gaussian_noise", "rotation", "contrast", "blur")
+              for severity in (1, 2, 3)
+          }
+          for row in per_seed:
+              assert row["mc_passes"] == 30
+              assert row["split_manifest_sha256"] == expected_manifest_sha
+              assert set(row["conditions"]) == required_conditions
+              for name, metrics in row["conditions"].items():
+                  if name == "mnist_ood":
+                      assert metrics["n"] == 10000
+                      assert set(metrics["detection"]) == {"predictive_entropy", "mutual_information", "one_minus_max_probability"}
+                      values = [v for score in metrics["detection"].values() for v in score.values()]
+                  else:
+                      assert metrics["n"] == 10000
+                      values = [v for v in metrics.values() if isinstance(v, (int, float))]
+                  assert all(math.isfinite(float(value)) for value in values), f"non-finite metrics: seed={row['seed']} condition={name}"
+
+          print("Validated 4 prediction runs, 8 calibration/test archives, hashes, IDs, probability shapes, and OOD/shift metrics for seeds 43/44.")
+          print("Scientific status remains explicitly pending seed-42 provenance; this run does not claim a final three-seed result.")
+          PY
       - name: Upload experiment outputs
         if: always()
         uses: actions/upload-artifact@v4
@@ -73,5 +159,5 @@ jobs:
           path: |
             results/mc-exports-seeds43-44/
             results/ood-shift-seeds43-44/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
