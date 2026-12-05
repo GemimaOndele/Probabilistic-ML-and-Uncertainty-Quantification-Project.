@@ -1,5 +1,7 @@
 # Résultats de l'évaluation finale
 
+Campagne : **reentraine-omar-2026-12-05** (commit `5006e77464acd85f28bb8af7cf92780f1b584a3a`), checkpoints : seed 42 `073d625941cb`, seed 43 `2618ee8cc693`, seed 44 `a9f48f5e74e4`.
+
 Fashion-MNIST, SimpleCNN, seeds [42, 43, 44], split 80/10/10 (seed 42), test officiel 10 000 images, MC Dropout T=30. Moyenne ± écart-type échantillonnal sur les seeds (Deep Ensemble : une seule valeur).
 
 ## Performance et calibration (test officiel)
@@ -59,6 +61,6 @@ Fashion-MNIST, SimpleCNN, seeds [42, 43, 44], split 80/10/10 (seed 42), test off
 
 | Méthode | Paramètres | Passes | Entraînement (s) | Inférence (ms/image) |
 |---|---|---|---|---|
-| deterministic | 421,642 | 1 | 164.9 ± 15.2 | 0.1932 ± 0.0026 |
-| mc_dropout | 421,642 | 30 | 164.9 ± 15.2 | 5.9124 ± 0.1772 |
-| deep_ensemble (M=3) | 1,264,926 | 3 | 494.6 | 0.6075 |
+| deterministic | 421,642 | 1 | 164.9 ± 15.2 | 0.2000 ± 0.0102 |
+| mc_dropout | 421,642 | 30 | 164.9 ± 15.2 | 5.8400 ± 0.1044 |
+| deep_ensemble (M=3) | 1,264,926 | 3 | 494.6 | 0.5884 |

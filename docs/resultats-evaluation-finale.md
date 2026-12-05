@@ -1,8 +1,13 @@
 # Résultats de l'évaluation finale : calibration, OOD, robustesse et coûts
 
 Responsable : Omar (issues #19 à #23). Tous les chiffres viennent de
-`results/final/evaluation/` (tableaux CSV, `summary.json`, `RESULTATS.md`, figures),
-produits par `scripts/run_final_evaluation.py`.
+`results/final/evaluation-reentraine/` (tableaux CSV, `summary.json`, `RESULTATS.md`, figures),
+produits par `scripts/run_final_evaluation.py`, campagne `reentraine-omar-2026-12-05`.
+
+> **Statut :** ce tableau est la **campagne réentraînée d'Omar**, une reproduction indépendante.
+> Il ne faut pas le mélanger au tableau baseline d'Aminata (checkpoints originaux). Si les
+> originaux sont évalués avant le rendu, leurs résultats iront dans un dossier séparé
+> (`results/final/evaluation-originaux/`) sans écraser celui-ci.
 
 ## Protocole
 - **Données** : Fashion-MNIST, manifeste 80/10/10 d'Aminata (seed de split 42,
@@ -12,7 +17,8 @@ produits par `scripts/run_final_evaluation.py`.
   Adam (lr 1e-3, weight decay 1e-4), dropout 0,25, meilleur checkpoint en validation.
 - **Méthodes** : déterministe, MC Dropout (T = 30, dropout seul réactivé), Deep Ensemble
   M = 3 (moyenne des softmax des trois checkpoints déterministes).
-- **Calibration** : Temperature Scaling ajusté sur la validation.
+- **Calibration** : Temperature Scaling ajusté sur la **validation** (et non sur la calibration
+  comme dans la version V7 du rapport), afin de garder la calibration intacte pour le conforme.
 - **Prédiction conforme** : LAC et APS, alpha = 0,1, ajustée sur la calibration
   (6 000 images jamais utilisées pour l'entraînement ni pour la sélection du checkpoint).
 - **OOD** : test MNIST (10 000 images), normalisé avec les statistiques de Fashion-MNIST.
@@ -36,8 +42,26 @@ régénéré est identique à l'original. Accuracy sur le test officiel :
 | 44 | 91,83 % | 91,74 % |
 
 Les écarts (≤ 0,12 point) viennent du non-déterminisme CPU et de la version de PyTorch.
-Pour obtenir les chiffres exacts sur les checkpoints originaux, il suffit de relancer le
-script avec `--checkpoint-dir <dossier OneDrive>` (environ 12 minutes par seed sur 4 cœurs CPU).
+
+**Traçabilité.** `summary.json` enregistre la campagne, le SHA-256 de chaque checkpoint
+évalué, l'empreinte du script, le commit et les trois empreintes du manifeste. Le script
+refuse un checkpoint dont le dataset, la seed, le split ou l'empreinte du manifeste ne
+correspondent pas. Les fins de ligne sont résolues explicitement : le manifeste en LF a
+pour empreinte `193e69f8…bacc` et le même contenu en CRLF `da37638c…9341`, c'est-à-dire
+l'empreinte du manifeste original sous Windows. Le champ `manifest_hash_form` de chaque
+checkpoint indique la forme reconnue. Cette campagne a tourné sur la fusion locale (commit `5006e77`, non publié) de `dev`
+avec les têtes #33 `e2b33bf`, #36 `bc30a9c`, #37 `174ed8e`, #34 `df4aa78` et #38 `2455ed0` ; l'empreinte du script (`8dee23b7…`) est celle de `scripts/run_final_evaluation.py` sur cette PR.
+
+**Relancer sur les checkpoints originaux** (kit OneDrive de Gémima), dans des dossiers neufs :
+```bash
+python scripts/run_final_evaluation.py --campaign originaux-onedrive \
+    --checkpoint-dir <kit>/checkpoints --manifest <kit>/aminata_fashion-mnist_80-10-10_seed42.json \
+    --history-dir <kit>/historiques \
+    --out results/final/evaluation-originaux --predictions-dir results/predictions/originaux-onedrive
+```
+Sans `--history-dir`, les temps d'entraînement sont marqués « non renseigné » : les temps des
+réentraînements ne sont jamais attribués aux poids d'origine. Compter environ 12 minutes par
+seed sur 4 cœurs CPU.
 
 ## Résultats principaux (test officiel)
 
@@ -54,17 +78,22 @@ script avec `--checkpoint-dir <dossier OneDrive>` (environ 12 minutes par seed s
 
 **Détection OOD (Fashion-MNIST contre MNIST), AUROC :**
 
-| Méthode | 1 − max p | Entropie prédictive | Information mutuelle |
-|---|---|---|---|
-| Déterministe | 0,758 ± 0,024 | 0,772 ± 0,028 | sans objet (MI nulle) |
-| MC Dropout | 0,809 ± 0,017 | 0,828 ± 0,022 | **0,901 ± 0,022** |
-| Deep Ensemble (M = 3) | 0,801 | 0,816 | 0,859 |
+| Méthode | 1 − max p | Entropie prédictive | Information mutuelle | FPR95 (MI) |
+|---|---|---|---|---|
+| Déterministe | 0,758 ± 0,024 | 0,772 ± 0,028 | sans objet (MI nulle) | sans objet |
+| MC Dropout | 0,809 ± 0,017 | 0,828 ± 0,022 | **0,901 ± 0,022** | 0,603 |
+| Deep Ensemble (M = 3) | 0,801 | 0,816 | 0,859 | 0,629 |
+
+Même avec la MI, environ 60 % des images Fashion-MNIST dépassent le seuil qui détecte 95 % des
+MNIST : l'AUROC est bonne, mais le score seul ne suffit pas comme filtre strict.
 
 **Prédiction conforme (alpha = 0,1).** La couverture observée est de 0,893 à 0,897,
 proche de la cible de 0,90 (l'écart reste dans la fluctuation d'un seul tirage de
 calibration de 6 000 images). APS donne des ensembles de 1,12 à 1,14 classe en moyenne.
-La couverture de la pire classe (« Shirt ») tombe entre 0,84 et 0,86 selon la seed : la garantie est
-marginale, pas par classe.
+La garantie est marginale, pas par classe, et les deux scores diffèrent nettement sur la pire
+classe (« Shirt ») : couverture de 0,61 à 0,65 avec LAC, contre 0,84 à 0,86 avec APS. LAC donne
+des ensembles plus petits (0,95 classe en moyenne ; environ 5 % d'ensembles vides avec LAC, environ 7 % avec APS randomisé), mais il
+sacrifie les classes difficiles.
 
 **Robustesse (moyenne des 7 perturbations).** L'accuracy passe de 91,6 % (propre) à 60,2 %
 (sévérité 5) pour le modèle déterministe et à 61,6 % pour le Deep Ensemble. La MI moyenne de
@@ -78,12 +107,16 @@ augmentation de données.
 3 fois les paramètres (1,26 M) et 3 fois le temps d'entraînement (environ 495 s contre 165 s).
 
 ## Lecture critique
+0. L'écart d'accuracy entre MC Dropout et le modèle déterministe (+0,02 point) est bien
+   inférieur à l'écart-type entre seeds : **ce n'est pas une amélioration significative**.
+   L'apport de MC Dropout porte sur l'incertitude, pas sur l'accuracy.
 1. Le Temperature Scaling divise l'ECE du modèle déterministe par environ 2. Il améliore peu
    MC Dropout, qui est déjà presque calibré (T ≈ 0,98).
 2. L'information mutuelle de MC Dropout est le **meilleur score OOD** (AUROC 0,90). Elle
    dépasse l'entropie et 1 − max p, alors que l'accuracy est la même que celle du modèle
    déterministe. C'est l'argument central du sujet 5.
-3. Le Deep Ensemble est le meilleur en accuracy, NLL, Brier, ECE et robustesse, mais avec
+3. Le Deep Ensemble (une seule combinaison de 3 membres ; sa version calibrée figure aussi dans
+   les tableaux et `summary.json`) est le meilleur en accuracy, NLL, Brier, ECE et robustesse, mais avec
    M = 3 seulement sa MI détecte moins bien l'OOD que MC Dropout avec T = 30.
 4. Limites : un seul dataset OOD (MNIST, assez éloigné de Fashion-MNIST), un ensemble de
    3 membres seulement, une robustesse mesurée sur 2 000 images, et des checkpoints
@@ -93,8 +126,9 @@ augmentation de données.
 ```bash
 python scripts/aminata_train_baseline.py --dataset fashion-mnist --seed 42 --split-seed 42 \
     --epochs 10 --batch-size 128 --lr 0.001 --weight-decay 0.0001 --dropout-p 0.25   # idem 43, 44
-python scripts/run_final_evaluation.py --mc-passes 30 --out results/final/evaluation
+python scripts/run_final_evaluation.py --campaign reentraine-omar-2026-12-05 --history-dir results \
+    --out results/final/evaluation-reentraine --predictions-dir results/predictions/reentraine-omar-2026-12-05
 ```
 Le script a besoin de `src/models/cnn.py` (SimpleCNN) et de `src/data/aminata_dataset.py`,
-apportés par les PR #34 et #36. Les archives `.npz` vont dans `results/predictions/final/`,
+apportés par les PR #34 et #36. Les archives `.npz` vont dans `results/predictions/<campagne>/`,
 qui n'est pas versionné.

@@ -1,4 +1,7 @@
 {
+  "campaign": "reentraine-omar-2026-12-05",
+  "code_commit": "5006e77464acd85f28bb8af7cf92780f1b584a3a",
+  "script_sha256": "8dee23b783d922093fd03b0e5ae76cf344757f3602181f0c707f30bd246e3092",
   "dataset": "fashion-mnist",
   "seeds": [
     42,
@@ -7,7 +10,32 @@
   ],
   "mc_passes": 30,
   "manifest": "results/splits/aminata_fashion-mnist_80-10-10_seed42.json",
-  "manifest_sha256": "193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc",
+  "manifest_sha256": {
+    "as_is": "193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc",
+    "lf": "193e69f8148975e5c983fcfbcb82dc35827f388a7968355367440f6b64d1bacc",
+    "crlf": "da37638cfd4f1cd30d2f324b8428cfa7be56f1c4117118b2e6d18cd9b3e19341"
+  },
+  "checkpoints": {
+    "42": {
+      "path": "results/checkpoints/baseline_aminata_fashion-mnist_seed42.pt",
+      "sha256": "073d625941cbdb3beb7b291cc9e34f81fa1552f063b4482d78b28a902183562c",
+      "manifest_hash_form": "as_is",
+      "history": "results/aminata_train_fashion-mnist_seed42.json"
+    },
+    "43": {
+      "path": "results/checkpoints/baseline_aminata_fashion-mnist_seed43.pt",
+      "sha256": "2618ee8cc6935791e8f6276fd5cda2db5029aee777c183c099a4295ec1c380f7",
+      "manifest_hash_form": "as_is",
+      "history": "results/aminata_train_fashion-mnist_seed43.json"
+    },
+    "44": {
+      "path": "results/checkpoints/baseline_aminata_fashion-mnist_seed44.pt",
+      "sha256": "a9f48f5e74e4004a37aeafdd27ad7c4e663247fb48b15587919dfd2d303730a3",
+      "manifest_hash_form": "as_is",
+      "history": "results/aminata_train_fashion-mnist_seed44.json"
+    }
+  },
+  "predictions_dir": "results/predictions/reentraine-omar-2026-12-05",
   "protocol": {
     "temperature_scaling_fit": "validation (6 000)",
     "conformal_fit": "calibration (6 000), indépendante",
@@ -2196,21 +2224,21 @@
       "parameters": 421642,
       "train_time_s": 153.76417804,
       "deterministic": {
-        "inference_time_s": 1.90407577833336,
-        "inference_time_std_s": 0.02924047973707272,
-        "ms_per_image": 0.190407577833336,
-        "ms_per_image_per_pass": 0.190407577833336,
-        "throughput_img_s": 5251.891817432294,
+        "inference_time_s": 1.9186527620000031,
+        "inference_time_std_s": 0.022791656756760252,
+        "ms_per_image": 0.19186527620000032,
+        "ms_per_image_per_pass": 0.19186527620000032,
+        "throughput_img_s": 5211.990516499714,
         "n_mc_samples": 1,
         "n_images": 10000,
         "n_repeats": 3
       },
       "mc_dropout": {
-        "inference_time_s": 57.579363767999894,
+        "inference_time_s": 58.659001493000005,
         "inference_time_std_s": 0.0,
-        "ms_per_image": 5.757936376799989,
-        "ms_per_image_per_pass": 0.19193121255999965,
-        "throughput_img_s": 173.67333269419635,
+        "ms_per_image": 5.865900149300001,
+        "ms_per_image_per_pass": 0.1955300049766667,
+        "throughput_img_s": 170.4768193368129,
         "n_mc_samples": 30,
         "n_images": 10000,
         "n_repeats": 1
@@ -2220,21 +2248,21 @@
       "parameters": 421642,
       "train_time_s": 158.58292820499997,
       "deterministic": {
-        "inference_time_s": 1.9559739326665901,
-        "inference_time_std_s": 0.015681297135760892,
-        "ms_per_image": 0.195597393266659,
-        "ms_per_image_per_pass": 0.195597393266659,
-        "throughput_img_s": 5112.542571754494,
+        "inference_time_s": 2.1137980043333755,
+        "inference_time_std_s": 0.031310795904212416,
+        "ms_per_image": 0.21137980043333754,
+        "ms_per_image_per_pass": 0.21137980043333754,
+        "throughput_img_s": 4730.821005365497,
         "n_mc_samples": 1,
         "n_images": 10000,
         "n_repeats": 3
       },
       "mc_dropout": {
-        "inference_time_s": 58.73369679199982,
+        "inference_time_s": 59.29062586000009,
         "inference_time_std_s": 0.0,
-        "ms_per_image": 5.873369679199982,
-        "ms_per_image_per_pass": 0.19577898930666607,
-        "throughput_img_s": 170.26001335169,
+        "ms_per_image": 5.929062586000009,
+        "ms_per_image_per_pass": 0.1976354195333336,
+        "throughput_img_s": 168.66072595712663,
         "n_mc_samples": 30,
         "n_images": 10000,
         "n_repeats": 1
@@ -2244,21 +2272,21 @@
       "parameters": 421642,
       "train_time_s": 182.20654140399995,
       "deterministic": {
-        "inference_time_s": 1.934887661333202,
-        "inference_time_std_s": 0.012995656272838513,
-        "ms_per_image": 0.1934887661333202,
-        "ms_per_image_per_pass": 0.1934887661333202,
-        "throughput_img_s": 5168.2587055775975,
+        "inference_time_s": 1.9665663636667432,
+        "inference_time_std_s": 0.02315673593413108,
+        "ms_per_image": 0.19665663636667433,
+        "ms_per_image_per_pass": 0.19665663636667433,
+        "throughput_img_s": 5085.0051057288465,
         "n_mc_samples": 1,
         "n_images": 10000,
         "n_repeats": 3
       },
       "mc_dropout": {
-        "inference_time_s": 61.05748450300007,
+        "inference_time_s": 57.25158105799983,
         "inference_time_std_s": 0.0,
-        "ms_per_image": 6.105748450300007,
-        "ms_per_image_per_pass": 0.20352494834333357,
-        "throughput_img_s": 163.78008497072375,
+        "ms_per_image": 5.7251581057999825,
+        "ms_per_image_per_pass": 0.1908386035266661,
+        "throughput_img_s": 174.66766533258365,
         "n_mc_samples": 30,
         "n_images": 10000,
         "n_repeats": 1
@@ -2281,13 +2309,13 @@
       },
       "forward_passes": 1,
       "ms_per_image": {
-        "mean": 0.19316457907777174,
-        "std": 0.0026100515307610865,
+        "mean": 0.19996723766667074,
+        "std": 0.010169770141897494,
         "n": 3,
         "values": [
-          0.190407577833336,
-          0.195597393266659,
-          0.1934887661333202
+          0.19186527620000032,
+          0.21137980043333754,
+          0.19665663636667433
         ]
       }
     },
@@ -2306,13 +2334,13 @@
       },
       "forward_passes": 30,
       "ms_per_image": {
-        "mean": 5.912351502099993,
-        "std": 0.1771524668345076,
+        "mean": 5.840040280366664,
+        "std": 0.10438299132209099,
         "n": 3,
         "values": [
-          5.757936376799989,
-          5.873369679199982,
-          6.105748450300007
+          5.865900149300001,
+          5.929062586000009,
+          5.7251581057999825
         ]
       }
     },
@@ -2326,11 +2354,11 @@
       },
       "forward_passes": 3,
       "ms_per_image": {
-        "mean": 0.6075209440000132,
+        "mean": 0.5884096069333282,
         "std": 0.0,
         "n": 1
       }
     }
   ],
-  "elapsed_s": 2247.275367941
+  "elapsed_s": 2218.599176712
 }
