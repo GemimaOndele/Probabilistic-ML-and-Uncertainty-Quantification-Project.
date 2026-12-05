@@ -66,14 +66,18 @@ def mc(model, x, t, batch, seed):
     start = time.perf_counter()
     model.to("cpu").eval()
     n = len(x)
-    probs = np.empty((t, n, 10), dtype=np.float32)
+    linear_layers = [module for module in model.modules() if isinstance(module, torch.nn.Linear)]
+    if not linear_layers:
+        raise ValueError("model must expose a final Linear layer")
+    num_classes = int(linear_layers[-1].out_features)
+    probs = np.empty((t, n, num_classes), dtype=np.float32)
     with torch.no_grad(), mc_dropout_mode(model):
         for offset in range(0, n, batch):
             xb = x[offset:offset + batch]
             b = len(xb)
             repeated = xb.unsqueeze(0).expand(t, *xb.shape).reshape(t * b, *xb.shape[1:])
             logits = model(repeated)
-            probs[:, offset:offset + b, :] = torch.softmax(logits, dim=-1).reshape(t, b, 10).cpu().numpy()
+            probs[:, offset:offset + b, :] = torch.softmax(logits, dim=-1).reshape(t, b, num_classes).cpu().numpy()
     return probs, time.perf_counter() - start
 
 def summarize(p, y):
