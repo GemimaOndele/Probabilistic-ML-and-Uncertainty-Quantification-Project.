@@ -39,7 +39,7 @@ Le chargement des poids doit rester strict :
 model.load_state_dict(checkpoint_state_dict, strict=True)
 ```
 
-Ne pas ignorer les clés manquantes ou inattendues et ne pas adapter silencieusement les tenseurs. Les tests de compatibilité sur poids synthétiques ne remplacent pas le chargement du checkpoint original seed 42. Ce dernier, son historique et ses métriques officielles doivent être fournis puis contrôlés séparément.
+Ne pas ignorer les clés manquantes ou inattendues et ne pas adapter silencieusement les tenseurs. Les tests de compatibilité sur poids synthétiques ne remplacent pas la vérification des checkpoints originaux. Les artefacts OneDrive du 5 décembre sont signalés comme contenant les checkpoints, historiques et métriques des trois seeds ; les trois checkpoints ont été chargés strictement dans SimpleCNN et leurs manifestes comparés. Cette vérification de fichiers n'est pas une nouvelle inférence sur les images test. Les exports déterministe/MC appariés doivent encore être confirmés sur ces checkpoints.
 
 Pour MC Dropout, conserver le comportement d'évaluation des couches non stochastiques et activer uniquement le Dropout prévu par l'architecture commune. Utiliser T=30 pour le protocole de référence. Vérifier que les sorties ont les formes attendues et varient entre passes stochastiques.
 
