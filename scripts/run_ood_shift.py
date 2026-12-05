@@ -135,7 +135,7 @@ def run_seed(args, seed, manifest_sha, fashion_raw, mnist_raw):
                    "checkpoint_sha256": hashlib.sha256(ckpt_path.read_bytes()).hexdigest(),
                    "split_manifest_sha256": manifest_sha, "conditions": conditions}
         (out / f"seed-{seed}-ood-shift-progress.json").write_text(
-            json.dumps(partial, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+            json.dumps(partial, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"[seed {seed}] completed {key}: accuracy={m['accuracy']:.5f}, "
               f"NLL={m['nll']:.5f}, ECE15={m['ece_15_bins']:.5f}, "
               f"MI={m['mean_mutual_information_nats']:.5f}", flush=True)
