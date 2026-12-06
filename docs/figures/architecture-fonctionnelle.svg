@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="570" viewBox="0 0 1000 570">
+<rect width="1000" height="570" fill="#ffffff"/><style>text{font-family:Arial,sans-serif;fill:#17293e} .head{font-size:22px;font-weight:bold}.body{font-size:16px}.small{font-size:14px}.line{stroke:#37536c;stroke-width:2.5;fill:none;marker-end:url(#a)}</style>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#37536c"/></marker></defs>
+<text x="36" y="40" class="head">Architecture fonctionnelle — classification et incertitude</text>
+<rect x="36" y="65" width="928" height="76" rx="9" fill="#eaf3f8" stroke="#7195ad"/><text x="500" y="92" text-anchor="middle" class="head">Données et splits disjoints · Aminata</text><text x="500" y="119" text-anchor="middle" class="body">Train / validation / calibration / test · identifiants stables et classes ordonnées</text>
+<path class="line" d="M500 141 V172"/><rect x="290" y="174" width="420" height="70" rx="9" fill="#eaf3f8" stroke="#7195ad"/><text x="500" y="202" text-anchor="middle" class="head">CNN entraîné avec dropout</text><text x="500" y="227" text-anchor="middle" class="body">Checkpoint commun pour chaque seed</text>
+<path class="line" d="M500 244 V264 H250 V287"/><path class="line" d="M500 244 V264 H750 V287"/>
+<rect x="36" y="290" width="428" height="80" rx="9" fill="#f3eef9" stroke="#9674bd"/><text x="250" y="319" text-anchor="middle" class="head">Inférence déterministe</text><text x="250" y="345" text-anchor="middle" class="body">Probabilités [N, K]</text>
+<rect x="536" y="290" width="428" height="80" rx="9" fill="#f3eef9" stroke="#9674bd"/><text x="750" y="319" text-anchor="middle" class="head">MC Dropout · Elias</text><text x="750" y="345" text-anchor="middle" class="body">T passes [T, N, K] · entropie et MI</text>
+<path class="line" d="M250 370 V391 H500 V410"/><path class="line" d="M750 370 V391 H500 V410"/>
+<rect x="36" y="413" width="928" height="73" rx="9" fill="#eef6ef" stroke="#75a383"/><text x="500" y="441" text-anchor="middle" class="head">Calibration réservée et évaluation · Omar</text><text x="500" y="468" text-anchor="middle" class="body">Accuracy / NLL / Brier / ECE · incertitude · OOD · coût mesuré séparément</text>
+<path class="line" d="M500 486 V507"/><rect x="36" y="510" width="928" height="43" rx="8" fill="#edf0f4" stroke="#8b9db2"/><text x="500" y="537" text-anchor="middle" class="body">Gémima : contrats, contrôles, provenance, orchestration, rapport et livraison</text></svg>
