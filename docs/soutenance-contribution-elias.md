@@ -91,7 +91,7 @@ Le workflow `elias-mc-ood.yml` récupère les checkpoints 43/44 de l'artefact ba
 
 - La campagne principale publiée dans #38 évalue MNIST comme OOD sémantique et sept familles de perturbations à cinq sévérités.
 - Le workflow réentraîné d'Elias évalue quatre familles de shift à trois sévérités : bruit gaussien, rotation, contraste et flou.
-- Les scores considérés sont l'entropie prédictive, l'information mutuelle et (1-\)confiance maximale ; les métriques incluent AUROC, average precision et FPR@95TPR.
+- Les scores considérés sont l'entropie prédictive, l'information mutuelle et 1 - probabilité maximale ; les métriques incluent AUROC, average precision et FPR@95TPR.
 - Les corruptions synthétiques ne représentent pas tous les shifts réels. Les résultats restent spécifiques à SimpleCNN, Fashion-MNIST et au protocole CPU.
 
 **Notes orales**
