@@ -1,29 +1,112 @@
 """Summarize deterministic SimpleCNN baseline runs for explicitly selected seeds.
 
-The default remains (43, 44), matching the currently published workflow artifact.
-Pass --seeds 42 43 44 once the historical seed-42 files are present to build the
-three-seed report; missing files fail loudly and are never imputed.
+The default remains (43, 44), matching the published workflow artifact.
+Pass --seeds 42 43 44 only after the original seed-42 history and official-test
+metrics have been supplied. Missing or protocol-incompatible files fail loudly.
 """
-
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
+import math
 import statistics
 from pathlib import Path
+
+
+EXPECTED_CONFIG = {
+    "dataset": "fashion-mnist",
+    "split_seed": 42,
+    "epochs": 10,
+    "batch_size": 128,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "dropout_p": 0.25,
+}
+
+
+def _require_finite(data: dict, keys: tuple[str, ...], source: str) -> None:
+    for key in keys:
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{source}: {key} must be a finite number")
+
+
+def _manifest_fingerprint(results: Path, metrics: dict, seed: int) -> str | None:
+    """Hash semantic split contents, ignoring harmless JSON LF/CRLF differences."""
+    reference = metrics.get("split_manifest")
+    if not isinstance(reference, str) or not reference:
+        return None
+
+    path = Path(reference)
+    candidates = (
+        [path]
+        if path.is_absolute()
+        else [path, results / path.name, results / "splits" / path.name]
+    )
+    manifest_path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    if manifest_path is None:
+        return None
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("dataset") != "fashion-mnist" or manifest.get("split_seed") != 42:
+        raise ValueError(f"seed {seed}: split manifest dataset/seed mismatch")
+    required = ("fractions", "split_sizes", "indices", "normalization",
+                "official_train_count", "official_test_count")
+    if any(key not in manifest for key in required) or not isinstance(manifest["indices"], dict):
+        raise ValueError(f"seed {seed}: split manifest is incomplete")
+
+    canonical_fields = ("dataset", "split_seed", "fractions", "split_sizes", "indices",
+                        "normalization", "official_train_count", "official_test_count")
+    canonical = {key: manifest.get(key) for key in canonical_fields}
+    payload = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
 
 
 def load_run(results: Path, seed: int) -> dict:
     history_path = results / f"aminata_train_fashion-mnist_seed{seed}.json"
     metrics_path = results / f"aminata_test_fashion-mnist_seed{seed}" / "metrics.json"
-    if not history_path.exists() or not metrics_path.exists():
+    if not history_path.is_file() or not metrics_path.is_file():
         raise FileNotFoundError(
             f"Missing training history or official-test metrics for seed {seed}: "
             f"{history_path} / {metrics_path}"
         )
+
     history = json.loads(history_path.read_text(encoding="utf-8"))
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    config = history.get("config")
+    if not isinstance(config, dict):
+        raise ValueError(f"seed {seed}: history is missing its training config")
+    if config.get("seed") != seed:
+        raise ValueError(f"seed {seed}: history config contains seed {config.get('seed')!r}")
+    for key, expected in EXPECTED_CONFIG.items():
+        if config.get(key) != expected:
+            raise ValueError(
+                f"seed {seed}: config {key}={config.get(key)!r}, expected {expected!r}"
+            )
+
+    if metrics.get("dataset") != "fashion-mnist" or metrics.get("seed") != seed:
+        raise ValueError(f"seed {seed}: official-test metrics dataset/seed mismatch")
+    if metrics.get("split_seed") != 42 or metrics.get("official_test_only") is not True:
+        raise ValueError(f"seed {seed}: metrics do not certify the approved split and official test set")
+    if metrics.get("n") != 10000:
+        raise ValueError(f"seed {seed}: expected 10,000 official test examples, got {metrics.get('n')!r}")
+
+    manifest_hash = history.get("split_manifest_sha256")
+    if (
+        not isinstance(manifest_hash, str)
+        or len(manifest_hash) != 64
+        or any(char not in "0123456789abcdef" for char in manifest_hash.lower())
+    ):
+        raise ValueError(f"seed {seed}: missing or invalid split-manifest SHA-256")
+
+    epochs = history.get("epochs")
+    if not isinstance(epochs, list) or len(epochs) != EXPECTED_CONFIG["epochs"]:
+        raise ValueError(f"seed {seed}: expected {EXPECTED_CONFIG['epochs']} recorded epochs")
+    _require_finite(history, ("best_validation_accuracy", "training_seconds"), f"seed {seed} history")
+    _require_finite(metrics, ("accuracy", "nll", "inference_seconds"), f"seed {seed} metrics")
+
     return {
         "seed": seed,
         "best_validation_accuracy": history["best_validation_accuracy"],
@@ -33,6 +116,8 @@ def load_run(results: Path, seed: int) -> dict:
         "inference_seconds": metrics["inference_seconds"],
         "test_examples": metrics["n"],
         "split_seed": metrics["split_seed"],
+        "split_manifest_sha256": manifest_hash,
+        "canonical_split_fingerprint": _manifest_fingerprint(results, metrics, seed),
         "official_test_only": metrics["official_test_only"],
     }
 
@@ -45,7 +130,7 @@ def main() -> None:
         type=int,
         nargs="+",
         default=(43, 44),
-        help="training seeds to include (default: 43 44; use 42 43 44 for the final report)",
+        help="training seeds (default: 43 44; use 42 43 44 only when original seed-42 files exist)",
     )
     args = parser.parse_args()
     seeds = tuple(args.seeds)
@@ -53,8 +138,17 @@ def main() -> None:
         parser.error("--seeds must contain distinct non-negative integers")
 
     rows = [load_run(args.results_dir, seed) for seed in seeds]
-    if any(row["split_seed"] != 42 or not row["official_test_only"] for row in rows):
-        raise ValueError("Runs do not follow the approved split/test protocol")
+    fingerprints = {row["canonical_split_fingerprint"] for row in rows}
+    raw_hashes = {row["split_manifest_sha256"] for row in rows}
+    if len(fingerprints) == 1 and None not in fingerprints:
+        pass
+    elif len(fingerprints) == 1 and None in fingerprints and len(raw_hashes) == 1:
+        pass  # Identical raw SHA-256 is sufficient when manifest files are unavailable.
+    else:
+        raise ValueError(
+            "Runs do not prove use of the same split indices: provide each run's "
+            "split manifest (semantic comparison ignores LF/CRLF differences)"
+        )
 
     out = args.results_dir / "final_comparison"
     out.mkdir(parents=True, exist_ok=True)
@@ -83,6 +177,10 @@ def main() -> None:
         "dataset": "fashion-mnist",
         "architecture": "SimpleCNN",
         "split_seed": 42,
+        "split_manifest_sha256_by_seed": {
+            str(row["seed"]): row["split_manifest_sha256"] for row in rows
+        },
+        "canonical_split_fingerprint": rows[0]["canonical_split_fingerprint"],
         "training_seeds_evaluated": list(seeds),
         "training_protocol": {
             "epochs": 10,
@@ -98,7 +196,7 @@ def main() -> None:
             {"status": "included in aggregate"}
             if 42 in seeds
             else {
-                "status": "not included: pass --seeds 42 43 44 after seed-42 history and metrics are present",
+                "status": "not included: pass --seeds 42 43 44 after the original seed-42 history and official-test metrics are present",
                 "required_to_complete_three_seed_comparison": [
                     "aminata_train_fashion-mnist_seed42.json",
                     "aminata_test_fashion-mnist_seed42/metrics.json",
@@ -106,9 +204,8 @@ def main() -> None:
             }
         ),
         "interpretation": (
-            f"The aggregate is computed only over the explicitly selected seeds {list(seeds)}. "
-            "It must not be presented as a three-seed estimate unless seeds 42, 43 and 44 "
-            "are all present and selected."
+            f"The aggregate uses only the explicitly selected seeds {list(seeds)}. "
+            "It is not a three-seed estimate unless seeds 42, 43 and 44 are all present and selected."
         ),
     }
     (out / f"summary_seeds_{seed_label}.json").write_text(
