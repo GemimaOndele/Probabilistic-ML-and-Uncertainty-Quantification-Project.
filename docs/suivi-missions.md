@@ -2,7 +2,13 @@
 
 Ce document fait le lien entre le travail attendu sur les tickets du GitHub Project (assignés à `eliascre`, branche `feature/probabilistic-models`), les preuves produites localement, et les exigences méthodologiques obligatoires du PDF « Projet de groupe » (sujet 5).
 
-## Mise à jour du 2 décembre 2026
+## Mise à jour du 6 décembre 2026
+
+Le protocole collectif final est Fashion-MNIST stratifié en 48 000/6 000/6 000 (seed de split 42), test officiel séparé (10 000), seeds d'entraînement 42/43/44 et T=30 passes MC. Les checkpoints originaux des trois seeds ont été contrôlés au niveau des fichiers et évalués dans la campagne `originaux-onedrive` publiée par Omar dans #38. Les résultats de cette campagne sont ceux utilisés dans le rapport V2 ; ils restent distincts des campagnes réentraînées.
+
+Le workflow réentraîné d'Elias a également réussi sur le commit `5207811` (run 47677004534, artefact 16003162060), avec réentraînement 42/43/44, exports déterministes/MC T=30 et OOD/shift. Cette campagne ne représente pas les checkpoints originaux et n'a pas été relancée sur le HEAD final. Le workflow historique Elias 43/44 reste partiel.
+
+La PR #34 est fusionnée dans `dev` après approbations d'Omar et d'Aminata sur `c6c8f52` et CI 47693912016 réussie. La PR #37 est fusionnée après intégration de #36 ; la PR #39 est fusionnée après approbation d'Omar. La PR #40 (`dev` vers `main`) reste ouverte en attente de revues indépendantes ; la CI de `dev` sur `f782b54` est réussie (run 47696254927).
 
 Le protocole retenu est Fashion-MNIST stratifié en 48 000/6 000/6 000
 (seed de split 42), test officiel séparé (10 000), seeds d'entraînement
@@ -14,7 +20,7 @@ Les tickets #14–#17 restent à **rejouer** sur le manifeste et les checkpoints
 d'Aminata avant de remplacer les preuves exploratoires : ils ne figurent pas
 encore dans la branche `feature/data-baseline` disponible à cette vérification.
 Les éléments existants ne sont donc pas présentés comme résultats finaux.
-Le support oral d'Elias est préparé dans
+Le support oral d'Elias, actualisé au 6 décembre, est préparé dans
 [`soutenance-contribution-elias.md`](soutenance-contribution-elias.md) ; ses
 tableaux et figures restent à compléter après les expériences communes.
 
@@ -31,14 +37,14 @@ tableaux et figures restent à compléter après les expériences communes.
 
 ### Grille de validation des tickets
 
-La grille est identique sur les 6 tickets. État actuel (travail publié dans la **PR #34**, branche conservée, aucune fusion) :
+La grille est identique sur les 6 tickets. État au 6 décembre (travail publié dans la **PR #34**, désormais fusionnée dans `dev`) :
 
 | Critère du ticket | État | Commentaire |
 |---|---|---|
 | Travail documenté et vérifié | ✅ | Documentation dans `docs/`, 19 tests unitaires verts, `compileall` OK. |
 | Résultats ou preuves joints au ticket | ✅ dans le dépôt | JSON, figures, scripts et recette d'archives dans `results/`, `scripts/` et `docs/`. Chiffres fichés comme exploratoires tant que #5–#11 ne sont pas validés. |
-| Revue par un autre membre si changement de code | ⏳ | Relecteur désigné pour Elias = **Aminata** ; demande de revue indépendante déposée sur #34. Elias a déposé une relecture indépendante de #35. |
-| Intégration via PR regroupée vers `dev` si applicable | ⏳ | À faire après accord : PR regroupée vers `dev`, puis vers `main` après revue et tests. Réconciliation CI/README/.gitignore/__init__ décrite dans `docs/recette-archives-et-chronometrage.md`. |
+| Revue par un autre membre si changement de code | ✅ | Aminata et Omar ont approuvé la tête `c6c8f52` de #34 ; CI 47693912016 réussie. Elias a également relu la PR #35. |
+| Intégration via PR regroupée vers `dev` si applicable | ✅ | #34 et #37 sont fusionnées dans `dev`. La PR #40 regroupe `dev` vers `main` et attend les revues indépendantes. |
 
 Les messages de commit référencent les numéros de tickets (#12 … #17) comme demandé dans le README.
 
@@ -59,6 +65,6 @@ Les messages de commit référencent les numéros de tickets (#12 … #17) comme
 
 ## 3. Ce qui reste hors de cette branche
 
-- Le checkpoint baseline officiel d'Aminata n'est pas encore intégré ; le nôtre est un baseline local équivalent au contrat technique (logits `[N,C]`, dropout à l'entraînement). `scripts/run_mc_dropout.py --checkpoint <autre.pt>` accepte un checkpoint externe.
-- Les métriques officielles de calibration et d'OOD (Omar) consomment directement les fichiers `results/probs_mc_fashion-mnist_test.npz` et `results/probs_ensemble_fashion-mnist_test.npz` (régénérables, ignorés par Git).
-- Aucune expérience GPU ni CIFAR-10 n'a été réalisée : tous les chiffres sont CPU / Fashion-MNIST et journalisés avec leur device dans les JSON.
+- Les checkpoints originaux d'Aminata (seeds 42/43/44) ont été contrôlés et sont évalués dans la campagne collective `originaux-onedrive` de la PR #38. Ils ne sont pas remplacés par les checkpoints réentraînés dans le workflow Elias.
+- Les métriques finales de calibration, OOD, robustesse, conforme et coûts sont publiées par Omar dans `results/final/evaluation-originaux/` et `results/final/evaluation-reentraine/`, avec les deux campagnes conservées séparément.
+- Les expériences finales décrites dans les PR #34 et #38 sont CPU / Fashion-MNIST. Les résultats exploratoires historiques de ce compte rendu ne doivent pas être confondus avec les résultats collectifs finaux.
