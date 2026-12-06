@@ -31,11 +31,11 @@ jobs:
         run: python scripts/check_cross_branch.py --output results/integration-check.json
       - name: Generate the offline synthetic demonstration
         run: python scripts/create_demo_example.py --output-dir results/demo-preview
-      - name: Build and verify the downloadable rehearsal archive
+      - name: Verify the versioned rehearsal archive
         run: |
           python - <<'PY'
           from pathlib import Path
-          from zipfile import ZIP_DEFLATED, ZipFile
+          from zipfile import ZipFile
 
           docs = Path("docs")
           names = ["demo-synthetique.html", "soutenance-contribution-gemima.md"]
@@ -44,16 +44,15 @@ jobs:
               source = docs / name
               if not source.is_file():
                   raise SystemExit(f"Missing rehearsal file: {source}")
-          with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as archive:
-              for name in names:
-                  archive.write(docs / name, arcname=name)
+          if not archive_path.is_file():
+              raise SystemExit(f"Missing versioned rehearsal archive: {archive_path}")
           with ZipFile(archive_path) as archive:
               actual = sorted(archive.namelist())
               expected = sorted(names)
               assert actual == expected, f"Unexpected archive entries: {actual}"
               for name in names:
                   assert archive.read(name) == (docs / name).read_bytes(), name
-          print(f"Verified {archive_path}")
+          print(f"Verified versioned archive {archive_path} against its source files")
           PY
       - run: python -m pip freeze > results/environment.txt
       - uses: actions/upload-artifact@v4
