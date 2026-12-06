@@ -31,8 +31,6 @@ results/
 
 ## 3. Environnement
 
-Les versions ci-dessous correspondent à l'environnement déclaré pour l'exécution initiale d'Aminata ; elles ne sont pas l'environnement de référence de l'intégration commune :
-
 - Python 3.13.3
 - PyTorch 2.15.0+cpu
 - Torchvision 0.29.2+cpu
@@ -41,13 +39,13 @@ Les versions ci-dessous correspondent à l'environnement déclaré pour l'exécu
 - Pillow 12.1.0
 - Pytest 9.2.0
 
-**Environnement commun de la PR #33 et de la CI :** Python 3.11, PyTorch 2.5.1, torchvision 0.20.1 et NumPy 2.3.5. Pour reproduire les tests d'intégration, utiliser les dépendances racine :
+Ces versions décrivent l'environnement de l'exécution initiale. La CI commune utilise Python 3.11, PyTorch 2.5.1, torchvision 0.20.1 et les dépendances épinglées dans `requirements.txt`.
+
+Installation des dépendances :
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
-
-Les résultats historiques d'Aminata doivent être interprétés avec leur environnement déclaré ; les expériences comparatives communes devront être relancées dans le même environnement, avec une architecture et des checkpoints validés par l'équipe.
 
 ## 4. Dataset et séparation des données
 
@@ -91,7 +89,7 @@ La partie classification comprend :
 - Un Dropout de 0,25.
 - Une couche de sortie de 10 neurones.
 
-Le modèle retourne des logits pour les dix classes.
+Un `AdaptiveAvgPool2d(7, 7)` sans paramètre garde une tête de classification commune aux entrées Fashion-MNIST et CIFAR-10. Le modèle retourne des logits pour les dix classes. La branche probabiliste utilise exactement cette même architecture ; pour MC Dropout, seule la couche Dropout du classifieur est réactivée à l'inférence.
 
 ## 7. Entraînement
 
@@ -168,8 +166,8 @@ Les livrables de cette contribution comprennent :
 
 Ils sont regroupés dans `results/livrables_aminata/` pour le partage avec l'équipe.
 
-## 11. Remarque sur les expériences supplémentaires
+## 11. État de la baseline et expériences complémentaires
 
-Les expériences avec les seeds 43 et 44 restent à réaliser après validation de l'architecture commune avec l'équipe.
+L'architecture commune `SimpleCNN` et son interface MC Dropout sont alignées. Les seeds 43 et 44 ont été entraînées par Elias avec le protocole commun ; les fichiers originaux de la seed 42 ont été confirmés par Aminata le 5 décembre. Les trois checkpoints ont été chargés strictement et les manifestes LF/CRLF ont des indices identiques. Les accuracies originales sont 91,37 %, 91,52 % et 91,83 %.
 
-Les résultats de la baseline seed 42 doivent être conservés comme référence et ne doivent pas être remplacés sans accord du groupe.
+La baseline originale doit être conservée sans écraser ses fichiers. Les campagnes réentraînées ou exploratoires doivent être identifiées séparément. Les preuves et résultats scientifiques de #38 relèvent de la recette collective.
