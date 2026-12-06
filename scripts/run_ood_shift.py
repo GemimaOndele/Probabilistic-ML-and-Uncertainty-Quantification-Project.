@@ -188,6 +188,12 @@ def main():
     p.add_argument("--checkpoint-template", default="results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt")
     p.add_argument("--seeds", type=int, nargs="+", default=[42,43,44])
     p.add_argument("--mc-passes", type=int, default=30)
+    p.add_argument(
+        "--campaign",
+        default="originals-onedrive",
+        choices=("originals-onedrive", "retrained-github"),
+        help="identifie explicitement la provenance de la campagne",
+    )
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--limit", type=int, default=None, help="smoke test only; not final")
     p.add_argument("--out-dir", type=Path, default=Path("results/ood-shift"))
@@ -206,7 +212,12 @@ def main():
     fashion = datasets.FashionMNIST(root=str(a.root), train=False, download=True, transform=None)
     mnist = datasets.MNIST(root=str(a.root), train=False, download=True, transform=None)
     rows = [run_seed(a,s,manifest_sha,fashion,mnist) for s in a.seeds]
-    result = {"schema_version":1, "status":"pending_seed42_provenance_confirmation",
+    campaign_status = (
+      "pending_seed42_provenance_confirmation"
+      if a.campaign == "originals-onedrive"
+      else "retrained_campaign_not_originals"
+    )
+    result = {"schema_version":1, "campaign":a.campaign, "status":campaign_status,
       "protocol":{"id":"Fashion-MNIST official test",
         "ood":"MNIST official test (semantic OOD; labels not compared)",
         "shifts":{"gaussian_noise_sigma":[0.08,0.16,0.24],"rotation_degrees":[10,20,30],
