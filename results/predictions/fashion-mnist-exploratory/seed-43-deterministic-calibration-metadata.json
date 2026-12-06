@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "status": "exploratory_pending_dataset_validation_issue_5_11",
+  "dataset": "Fashion-MNIST",
+  "dataset_id": "fashion-mnist",
+  "split": "calibration",
+  "split_seed": 42,
+  "training_seed": 43,
+  "method": "deterministic",
+  "checkpoint_id": "baseline_fashion-mnist_seed43@sha256:f15f147eaa2cc8cf",
+  "class_names": [
+    "T-shirt/top",
+    "Trouser",
+    "Pullover",
+    "Dress",
+    "Coat",
+    "Sandal",
+    "Shirt",
+    "Sneaker",
+    "Bag",
+    "Ankle boot"
+  ],
+  "num_classes": 10,
+  "num_examples": 5000,
+  "num_passes": 1,
+  "timing_seconds": {
+    "seconds": 1.2637178000004496,
+    "scope": "model_forward_only_excludes_loading_batching_transfer_and_warmup",
+    "examples": 5000,
+    "stochastic_passes": 1,
+    "batch_size": 256,
+    "seconds_per_example": 0.0002527435600000899,
+    "device": "cpu",
+    "warmup_excluded": true
+  },
+  "environment": {
+    "python": "3.15.0",
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.4",
+    "device": "cpu",
+    "cuda_version": null
+  },
+  "provenance": {
+    "split_indices_sha256": "d1867a2f6ea15aa1e5ffc99175f4985b6da22c43a4a21f7f6ae7b9c7714eb8a5",
+    "data_manifest_sha256": "3709402fe4f56a746759c3fad687cdc6c7f80e04631c976d36c59a24cddac437",
+    "git_commit": "9c08992faec6e8851e8bb39e1f35dde8026b34c8",
+    "source": "provisional_splits_from_feature/probabilistic-models",
+    "note": "Splits et checkpoints locaux, non validés par #5–#11 ; chiffres exploratoires."
+  }
+}

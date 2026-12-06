@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "status": "exploratory_pending_dataset_validation_issue_5_11",
+  "dataset": "Fashion-MNIST",
+  "split_seed": 42,
+  "runs": [
+    {
+      "training_seed": 42,
+      "method": "deterministic",
+      "calibration": "seed-42-deterministic-calibration.npz",
+      "test": "seed-42-deterministic-test.npz",
+      "metadata": "seed-42-deterministic-calibration-metadata.json",
+      "sha256": {
+        "calibration": "acc7ab1986ab24b61a7189f34b3a8077ea5517c94733c53ea66303aebfbf0fe9",
+        "test": "73184debc0b6b9d7aad1632a54525f7636ea2384085293ab489463cfbc76b177"
+      }
+    },
+    {
+      "training_seed": 42,
+      "method": "mc_dropout",
+      "calibration": "seed-42-mc_dropout-calibration.npz",
+      "test": "seed-42-mc_dropout-test.npz",
+      "metadata": "seed-42-mc_dropout-calibration-metadata.json",
+      "sha256": {
+        "calibration": "433cb646cf50b403f5654926bab09173822bff908e991849edcd9c6779668558",
+        "test": "6e680730a052bdeed2ec6247bec3ce55d9d772a4a8ff24d0765065db3661f986"
+      }
+    },
+    {
+      "training_seed": 43,
+      "method": "deterministic",
+      "calibration": "seed-43-deterministic-calibration.npz",
+      "test": "seed-43-deterministic-test.npz",
+      "metadata": "seed-43-deterministic-calibration-metadata.json",
+      "sha256": {
+        "calibration": "c142c98fe16c1f1e283bd41d774940dec20f6cf3bf94cf37eb77b5da343693a6",
+        "test": "390b6e24cc6edf8a84368ac25a633a3e878b49d7ac9a2eecd4c5891c7b3855f7"
+      }
+    },
+    {
+      "training_seed": 43,
+      "method": "mc_dropout",
+      "calibration": "seed-43-mc_dropout-calibration.npz",
+      "test": "seed-43-mc_dropout-test.npz",
+      "metadata": "seed-43-mc_dropout-calibration-metadata.json",
+      "sha256": {
+        "calibration": "b17add613feae3b147fc37768c3de0c0ba68a8947cc914b4b12a00d9de8ba6f9",
+        "test": "e67de7e6316a73e139b993d6d444be8f05a40faa84a382fa1160c4e5c6f3711e"
+      }
+    },
+    {
+      "training_seed": 44,
+      "method": "deterministic",
+      "calibration": "seed-44-deterministic-calibration.npz",
+      "test": "seed-44-deterministic-test.npz",
+      "metadata": "seed-44-deterministic-calibration-metadata.json",
+      "sha256": {
+        "calibration": "791672eab160884b80dc53fe4392c55a7926bdab1975242c0bcfb98793442bf6",
+        "test": "f91244510f5dbe2f1912a4e7bb5a204190c0d1c1058f02d2819bbfc8fcb5a6e0"
+      }
+    },
+    {
+      "training_seed": 44,
+      "method": "mc_dropout",
+      "calibration": "seed-44-mc_dropout-calibration.npz",
+      "test": "seed-44-mc_dropout-test.npz",
+      "metadata": "seed-44-mc_dropout-calibration-metadata.json",
+      "sha256": {
+        "calibration": "808c73dc3e394e5e56b9ce2ffe271d1170f0ee872decdab5e0f0330892e6067b",
+        "test": "6b6b3b5e7a9106175e9f0b972b640c5ba30681202c676aade9763dc495ffab70"
+      }
+    }
+  ],
+  "note": "Identité des archives vérifiée par experiment.batch ; dataset et checkpoints encore à valider (#5–#11)."
+}
