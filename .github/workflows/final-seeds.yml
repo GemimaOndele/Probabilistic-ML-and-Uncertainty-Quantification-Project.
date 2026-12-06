@@ -1,0 +1,81 @@
+name: Final baseline seeds 43 and 44
+
+on:
+  push:
+    branches:
+      - experiment/final-seeds-43-44
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install --force-reinstall torch==2.5.1+cpu torchvision==0.20.1+cpu --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Verify source and tests
+        run: |
+          python -m pip install --no-deps -e .
+          python -m compileall -q src scripts tests
+          python -m pytest tests -q
+
+      - name: Train seeds 43 and 44 with the frozen split
+        run: |
+          set -euo pipefail
+          for seed in 43 44; do
+            python scripts/aminata_train_baseline.py \
+              --dataset fashion-mnist \
+              --seed "$seed" \
+              --split-seed 42 \
+              --epochs 10 \
+              --batch-size 128 \
+              --lr 0.001 \
+              --weight-decay 0.0001 \
+              --dropout-p 0.25
+          done
+
+      - name: Evaluate on the official test set
+        run: |
+          set -euo pipefail
+          for seed in 43 44; do
+            python scripts/aminata_evaluate_baseline.py \
+              --dataset fashion-mnist \
+              --seed "$seed" \
+              --split-seed 42 \
+              --batch-size 256
+          done
+
+      - name: Build comparison report
+        run: python scripts/summarize_baseline_seeds.py --results-dir results
+
+      - name: Upload checkpoints, histories, split manifest and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fashion-mnist-simplecnn-seeds-43-44
+          path: |
+            results/checkpoints/
+            results/splits/
+            results/aminata_train_*.json
+            results/aminata_test_fashion-mnist_seed43/
+            results/aminata_test_fashion-mnist_seed44/
+            results/final_comparison/
+          if-no-files-found: warn
+          retention-days: 30
