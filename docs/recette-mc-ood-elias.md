@@ -24,7 +24,19 @@ La mise à jour de la PR #33 du 5 décembre indique que les fichiers originaux s
 
 **Solution de continuité ajoutée :** `.github/workflows/elias-mc-ood-retrained.yml` permet de lancer depuis GitHub une campagne distincte, entièrement reproductible, en réentraînant les trois seeds 42/43/44 avec le même manifeste officiel, les mêmes hyperparamètres (10 époques, batch 128, Adam 1e-3, weight decay 1e-4, dropout 0,25), puis en produisant les exports déterministes/MC T=30 et les sorties OOD/shift. Le statut des fichiers et des sorties indique explicitement `retrained_github_not_originals` / `retrained_campaign_not_originals`. Cette solution fournit une campagne complète à trois seeds sans le kit OneDrive, mais **ne remplace pas** une évaluation des poids originaux d'Aminata.
 
-Les résultats déjà documentés dans #38 sont également ceux d'une campagne réentraînée par Omar ; ils doivent rester séparés des originaux. La campagne de continuité ajoutée ici n'est pas considérée comme exécutée tant que son workflow manuel n'a pas produit l'artefact `elias-mc-ood-retrained-three-seeds`.
+La PR #38 contient désormais deux campagnes distinctes d'Omar : `evaluation-originaux` (résultats principaux sur les trois poids originaux) et `evaluation-reentraine` (contrôle de reproductibilité). Le statut `pending_originals_campaign_execution` du workflow partiel décrit seulement ce que ce runner a exécuté, pas l'état de la recette collective. La campagne de continuité ajoutée ici n'est pas considérée comme exécutée tant que son workflow manuel n'a pas produit l'artefact `elias-mc-ood-retrained-three-seeds`.
+
+## Recette collective finale — 6 décembre 2026
+
+La campagne `originaux-onedrive` a été exécutée sur les trois checkpoints originaux 42/43/44, avec le script d'Omar (commit d'exécution local `aacc01c81136ba7954fa30a771109567d03ce8a5`). Les résultats sont publiés dans la [PR #38](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./pull/38), dans `results/final/evaluation-originaux/`. Le rapport V2 transmis au groupe utilise cette campagne : accuracy déterministe 91,57 %, MC Dropout 91,60 %, Deep Ensemble 92,32 %, AUROC MNIST par MI 0,872 (MC Dropout). Les protocoles de robustesse de ce document (4 familles, 3 sévérités) et du script final (7 perturbations, 5 sévérités) sont distincts et ne doivent pas être agrégés.
+
+Après intégration de #38, reproduire l'expérience avec les fichiers originaux extraits du ZIP, en adaptant les chemins d'entrée aux dossiers réels :
+
+```bash
+python scripts/run_final_evaluation.py --campaign originaux-onedrive --checkpoint-dir originaux/checkpoints --manifest originaux/splits/aminata_fashion-mnist_80-10-10_seed42.json --history-dir originaux/historiques --mc-passes 30 --out results/final/evaluation-originaux-reproduction --predictions-dir results/predictions/originaux-onedrive-reproduction
+```
+
+Cette commande utilise un dossier de reproduction neuf ; les poids ne sont pas publiés dans GitHub. Les exports exploratoires et les deux workflows historiques restent séparés. Aucune nouvelle exécution du workflow réentraîné d'Elias n'est revendiquée.
 
 ## Limites
 Les corruptions sont synthétiques et ne représentent pas tous les shifts réels. MNIST est OOD sémantique mais conserve le format 28×28 niveaux de gris. Les résultats restent spécifiques à SimpleCNN, Fashion-MNIST et au protocole CPU.
