@@ -166,8 +166,8 @@ Les livrables de cette contribution comprennent :
 
 Ils sont regroupés dans `results/livrables_aminata/` pour le partage avec l'équipe.
 
-## 11. Remarque sur les expériences supplémentaires
+## 11. État de la baseline et expériences complémentaires
 
-L'architecture commune `SimpleCNN` et son interface MC Dropout sont maintenant alignées dans les branches baseline et probabiliste. Les expériences avec les seeds 43 et 44 restent à exécuter avec les mêmes hyperparamètres (10 époques, batch size 128, Adam, learning rate 0,001, weight decay 0,0001, dropout 0,25) et le manifeste officiel seed 42.
+L'architecture commune `SimpleCNN` et son interface MC Dropout sont alignées. Les seeds 43 et 44 ont été entraînées par Elias avec le protocole commun ; les fichiers originaux de la seed 42 ont été confirmés par Aminata le 5 décembre. Les trois checkpoints ont été chargés strictement et les manifestes LF/CRLF ont des indices identiques. Les accuracies originales sont 91,37 %, 91,52 % et 91,83 %.
 
-Le checkpoint et les résultats de la baseline seed 42 doivent être conservés comme référence et ne doivent pas être remplacés sans accord du groupe. Les résultats historiques de la branche probabiliste, produits avec l'ancienne architecture et trois époques, restent exploratoires et ne sont pas comparables au protocole commun.
+La baseline originale doit être conservée sans écraser ses fichiers. Les campagnes réentraînées ou exploratoires doivent être identifiées séparément. Les preuves et résultats scientifiques de #38 relèvent de la recette collective.
