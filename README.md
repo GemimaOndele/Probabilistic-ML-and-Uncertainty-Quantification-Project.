@@ -1,71 +1,62 @@
 # Probabilistic Machine Learning and Uncertainty Quantification Project
 
-MSc2 IA — ECE Paris 2026–2027. Sujet 5 : classification d'images avec quantification de l'incertitude épistémique.
+MSc2 IA — ECE Paris, 2026–2027 · Sujet 5 : classification d'images et quantification de l'incertitude épistémique sur Fashion-MNIST.
 
-CNN classique vs MC Dropout ; Deep Ensembles optionnels. Fashion-MNIST retenu pour la convergence du code ; artefacts et validation scientifique collective attendus. Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
+Le projet compare une baseline CNN déterministe, MC Dropout et un Deep Ensemble, puis étudie la calibration, l'incertitude, la robustesse et la détection Out-of-Distribution (OOD). Les résultats des checkpoints originaux et ceux d'une campagne réentraînée sont conservés comme deux campagnes distinctes.
 
-## Équipe
-- Gémima : `feature/project-integration`
-- Aminata : `feature/data-baseline`
-- Elias : `feature/probabilistic-models`
-- Omar : `feature/evaluation-robustness`
+## Équipe et responsabilités
 
-PR regroupées vers `dev`, puis vers `main` après revue et tests. Conserver les branches permanentes, utiliser des merge commits, synchroniser depuis dev avant chaque PR. Référencer les Issues dans les commits.
+- **Gémima** — intégration, contrats communs, CI, reproductibilité et livraison.
+- **Aminata** — données, splits officiels et baseline CNN.
+- **Elias** — modèles probabilistes, MC Dropout et exports de prédictions.
+- **Omar** — calibration, évaluation, OOD, robustesse, conforme et coûts.
 
-## Livrables
-ZIP avec code reproductible et rapport PDF 8–12 pages hors annexes : 5 décembre 2026. Soutenance : 7 décembre.
+## État de l'intégration — 6 décembre 2026
 
-Les commandes d'entraînement seront complétées après implémentation des modules spécialisés.
+- Fusionnées dans `dev` : #33, #35, #36 et #37.
+- #34 : synchronisée avec `dev`, CI verte ; nouvelle revue indépendante requise après les demandes de modifications précédentes.
+- #38 : CI verte et revue de Gémima approuvée ; fusion après #34 et confirmation de compatibilité.
+- #39 : CI verte (172 tests pytest et contrôles interbranches rapportés) ; revue indépendante requise.
+- #40 : PR d'intégration `dev` → `main`, encore en brouillon. Au dernier contrôle, `dev` était 93 commits en avance et 0 en retard sur `main`, avec CI verte.
 
+Voir [l'état détaillé de ma contribution](docs/rapport-contribution-integration.md), la [recette finale](docs/recette-finale.md) et les [résultats d'évaluation](docs/resultats-evaluation-finale.md).
 
-## Installation et vérification
-Python 3.11 (CI de référence), CPU. Depuis la racine :
+## Installation et contrôles logiciels
+
+Environnement de référence : Python 3.11, PyTorch 2.5.1, torchvision 0.20.1 et NumPy 2.3.5. Depuis la racine du dépôt :
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-# Windows PowerShell : .venv\Scripts\Activate.ps1
+# Windows PowerShell : .venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
 python -m pip install --no-deps -e .
 python -m pip check
 python -m pytest
 python scripts/check_environment.py
-python -m pip freeze > results/environment.txt
 ```
-Les dépendances directes sont figées ; environment.txt enregistre la résolution transitive de la machine. Le fichier requirements.txt ne constitue pas un verrou multi-plateforme complet. GPU : environnement séparé à valider et documenter avant comparaison.
 
-Documents : [cadrage](docs/cadrage.md), [architecture](docs/architecture.md), [interfaces](docs/contrat-technique.md), [protocole](docs/protocole-experimental.md), [contrôle GitHub](docs/validation-github.md).
+La CI contrôle la compilation, les tests et les contrats interbranches. Une CI verte valide les contrôles exécutés ; elle ne remplace pas l'interprétation critique des résultats scientifiques.
 
-La commande de smoke test valide l'environnement et des probabilités synthétiques ; les entraînements et résultats scientifiques restent à implémenter dans les tickets spécialisés. Dataset configuré : Fashion-MNIST ; la sélection logicielle ne valide pas les artefacts scientifiques.
-Pour les expériences futures, fixer aussi NumPy, PyTorch, CUDA et les workers de chargement ; consigner les limites de déterminisme matériel et les versions. PYTHONHASHSEED doit être défini avant le lancement si le code dépend du hash Python.
+## Structure utile
 
+- `src/data/` — chargement et contrats des splits Fashion-MNIST.
+- `src/models/` — architecture CNN commune.
+- `src/uncertainty/` — MC Dropout et décomposition de l'incertitude.
+- `src/evaluation/` — métriques, calibration, conforme, OOD et shift.
+- `src/experiment/` — contrats d'archives, batch d'évaluation et démonstration.
+- `scripts/` — entraînement, exports, évaluations et vérifications.
+- `tests/` — tests unitaires et d'intégration.
+- `docs/` — protocole, architecture, résultats, recette et soutenance.
 
-## Préparer les expériences
-```bash
-python -m experiment.cli validate
-python -m experiment.cli plan
-```
-Le dataset est désormais configuré sur Fashion-MNIST. La commande `plan` ne lance pas d'entraînement. Après contrôle des artefacts et du commit de configuration, `python -m experiment.cli record --output results/run-001/manifest.json` prépare un manifeste de provenance sans inventer de résultats.
-Voir [intégration et livraison](docs/integration-et-livraison.md) pour le raccordement des modules, les limites actuelles et la préparation du ZIP.
+## Provenance des résultats
 
-## Contrôler les exports entre modules
-```bash
-python -m experiment.artifacts normalize results/legacy.npz results/canonical.npz
-python -m experiment.artifacts check-pair results/calibration.npz results/test.npz
-```
-La première commande relie les clés `probs_mc` et `mc_probs` sans modifier les valeurs. La seconde exige des identifiants réels et disjoints ; elle ne valide pas à elle seule le dataset, l'ordre des classes ou le checkpoint. Voir la [revue d'intégration du 28 novembre](docs/revue-integration-2026-11-28.md) pour les points à résoudre avec les PR #34 et #35.
-
-## Évaluation, test combiné et livraison
-Les commandes réelles d'évaluation des archives, le contrôle automatique des trois branches et la constitution du ZIP sont décrits dans [Exécution et vérification](docs/execution-et-verification.md). Le test combiné utilise des révisions scientifiques explicites sans fusionner les branches. La CI publie ses preuves et les versions résolues.
-Une [contribution au rapport](docs/rapport-contribution-integration.md) décrit la partie intégration ; le rapport scientifique final reste collectif.
+Les résultats des checkpoints originaux `originaux-onedrive` et ceux de la campagne réentraînée sont séparés. Ne pas agréger leurs métriques ni présenter les résultats à deux seeds du workflow #34 comme une validation à trois seeds. Les résultats de référence et leurs limites sont décrits dans [la documentation d'évaluation finale](docs/resultats-evaluation-finale.md).
 
 ## Démonstration et soutenance
-Une [interface HTML locale](docs/demo-synthetique.html) illustre la lecture des prédictions et incertitudes sur des données explicitement synthétiques. Voir le [mode d'emploi](docs/demo-mode-emploi.md) pour ouvrir l'exemple ou charger des archives réelles et leurs images. La [préparation de ma contribution à la soutenance](docs/soutenance-contribution-gemima.md) contient le script oral, le déroulé de démonstration et une répartition de parole proposée à confirmer en équipe.
 
-## Rapport et recette finale
-[Rapport collectif](docs/rapport-technique-collectif.md) · [Schéma d'architecture](docs/figures/architecture-fonctionnelle.svg) · [Recette finale](docs/recette-finale.md).
+La [démo HTML](docs/demo-synthetique.html) utilise des données synthétiques par défaut : elle illustre l'interface et ne constitue pas un résultat expérimental. Le [guide de soutenance de Gémima](docs/soutenance-contribution-gemima.md) contient le script oral, la démonstration et les questions à préparer.
 
-## Évaluation multi-seed appariée
-```bash
-python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale
-```
-Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les chemins `calibration`, `test`, `metadata` relatifs au manifeste. Fournir exactement une paire déterministe/MC pour chaque seed configurée. La commande refuse un dataset non validé, les checkpoints appariés différents, les différences d'identifiants/labels/ordre des classes et les nombres de passes incorrects. Elle produit les exports individuels et `summary.json` (moyennes, écarts-types échantillonnaux et différences appariées). Elle ne lance pas l'entraînement. Les fichiers sources doivent rester inchangés durant l'évaluation.
+## Livrables
+
+Le ZIP V2 et le rapport PDF V2 ont été transmis au groupe le 6 décembre 2026. Le dépôt effectif sur la plateforme du professeur et l'accusé de réception restent à confirmer (issue #31). La PR #40 ne doit être fusionnée dans `main` qu'après les revues indépendantes et les contrôles de clôture indiqués ci-dessus.
