@@ -1,0 +1,161 @@
+{
+  "method": "deep_ensemble",
+  "dataset": "fashion-mnist",
+  "seed": 0,
+  "temperature_scaling": {
+    "temperature": 1.036426560675828,
+    "calibration_nll_before": 0.19965035187225255,
+    "calibration_nll_after": 0.19952511542745927
+  },
+  "test": {
+    "accuracy": 0.9232,
+    "nll": 0.21517699853355635,
+    "brier": 0.1115542613203485,
+    "ece": 0.0070505884048824435,
+    "mce": 0.2480556108057499,
+    "n_samples": 10000,
+    "mean_predictive_entropy": 0.1981234917881688,
+    "mean_predictive_entropy_correct": 0.15212305731337383,
+    "mean_predictive_entropy_wrong": 0.7510870478705995,
+    "mean_expected_entropy": 0.177716283190447,
+    "mean_expected_entropy_correct": 0.13672307614590934,
+    "mean_expected_entropy_wrong": 0.67048879287166,
+    "mean_mutual_information": 0.020407208597721792,
+    "mean_mutual_information_correct": 0.015399981167464508,
+    "mean_mutual_information_wrong": 0.08059825499893956,
+    "n_mc_samples": 3
+  },
+  "test_temperature_scaled": {
+    "accuracy": 0.9232,
+    "nll": 0.21461866978506497,
+    "brier": 0.11154310196050972,
+    "ece": 0.005914752644520037,
+    "mce": 0.25077422651307246,
+    "n_samples": 10000,
+    "mean_predictive_entropy": 0.20560866050790014,
+    "mean_predictive_entropy_correct": 0.15897110457384475,
+    "mean_predictive_entropy_wrong": 0.7662309474651908,
+    "mean_expected_entropy": 0.18557355646346518,
+    "mean_expected_entropy_correct": 0.14373335966225717,
+    "mean_expected_entropy_wrong": 0.6885275888446536,
+    "mean_mutual_information": 0.02003510404443493,
+    "mean_mutual_information_correct": 0.01523774491158759,
+    "mean_mutual_information_wrong": 0.07770335862053733,
+    "n_mc_samples": 3
+  },
+  "sample_identity_checked": true,
+  "conformal": {
+    "lac": {
+      "method": "lac",
+      "alpha": 0.1,
+      "target_coverage": 0.9,
+      "qhat": 0.41815936512939345,
+      "coverage": 0.8946,
+      "mean_set_size": 0.942,
+      "median_set_size": 1.0,
+      "empty_set_rate": 0.058,
+      "singleton_rate": 0.942,
+      "min_class_coverage": 0.661,
+      "per_class_coverage": [
+        0.828,
+        0.978,
+        0.854,
+        0.889,
+        0.847,
+        0.988,
+        0.661,
+        0.973,
+        0.978,
+        0.95
+      ]
+    },
+    "aps": {
+      "method": "aps",
+      "alpha": 0.1,
+      "target_coverage": 0.9,
+      "qhat": 0.8944650285675282,
+      "coverage": 0.8898,
+      "mean_set_size": 1.1061,
+      "median_set_size": 1.0,
+      "empty_set_rate": 0.0746,
+      "singleton_rate": 0.7761,
+      "min_class_coverage": 0.846,
+      "per_class_coverage": [
+        0.894,
+        0.892,
+        0.89,
+        0.898,
+        0.911,
+        0.892,
+        0.846,
+        0.901,
+        0.887,
+        0.887
+      ]
+    }
+  },
+  "conformal_status": "evaluated on independent calibration",
+  "provenance_note": "Check class order, dataset, training independence and checkpoint against producer manifests.",
+  "ood": {
+    "raw": {
+      "max_prob": {
+        "auroc": 0.766283165,
+        "aupr": 0.7687736599167574,
+        "fpr95": 0.7292,
+        "mean_in": 0.07581987041483322,
+        "mean_out": 0.25367508505988356
+      },
+      "predictive_entropy": {
+        "auroc": 0.7787909599999999,
+        "aupr": 0.795139734721171,
+        "fpr95": 0.729,
+        "mean_in": 0.1981234917881688,
+        "mean_out": 0.6780721963591494
+      },
+      "mutual_information": {
+        "auroc": 0.82132324,
+        "aupr": 0.847819620103908,
+        "fpr95": 0.7136,
+        "mean_in": 0.020407208597721792,
+        "mean_out": 0.17320768774215708
+      },
+      "expected_entropy": {
+        "auroc": 0.75670261,
+        "aupr": 0.7517657065657052,
+        "fpr95": 0.7297,
+        "mean_in": 0.177716283190447,
+        "mean_out": 0.5048645086169924
+      }
+    },
+    "temperature_scaled": {
+      "max_prob": {
+        "auroc": 0.76614536,
+        "aupr": 0.7688266751989704,
+        "fpr95": 0.7301,
+        "mean_in": 0.07824009734303085,
+        "mean_out": 0.25796107579789834
+      },
+      "predictive_entropy": {
+        "auroc": 0.779249,
+        "aupr": 0.7958081999043038,
+        "fpr95": 0.7295,
+        "mean_in": 0.20560866050790014,
+        "mean_out": 0.693764018462057
+      },
+      "mutual_information": {
+        "auroc": 0.8236331400000001,
+        "aupr": 0.8501262149243154,
+        "fpr95": 0.713,
+        "mean_in": 0.02003510404443493,
+        "mean_out": 0.1696962946997016
+      },
+      "expected_entropy": {
+        "auroc": 0.75750729,
+        "aupr": 0.7537152530341598,
+        "fpr95": 0.7295,
+        "mean_in": 0.18557355646346518,
+        "mean_out": 0.5240677237623553
+      }
+    }
+  }
+}

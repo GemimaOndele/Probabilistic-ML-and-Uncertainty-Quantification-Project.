@@ -65,7 +65,29 @@ Sans `--history-dir`, les temps d'entraînement sont marqués « non renseigné 
 réentraînements ne sont jamais attribués aux poids d'origine. Compter environ 12 minutes par
 seed sur 4 cœurs CPU.
 
-## Résultats principaux (test officiel)
+## Campagne sur les checkpoints originaux (résultats principaux du rapport)
+
+Dossier `results/final/evaluation-originaux/`, campagne `originaux-onedrive`, exécutée le
+6 décembre 2026 avec ce même script (SHA-256 `995d4080…5542`, identique à celui de cette PR)
+sur les trois checkpoints originaux d'Aminata (OneDrive du 5 décembre) :
+seed 42 `f68bcf0d…`, seed 43 `e4bd869f…`, seed 44 `fb5219fd…`. La seed 42 référence le manifeste
+sous sa forme CRLF, les seeds 43/44 sous sa forme LF. Le commit `aacc01c` est un commit de fusion
+local de l'arbre `code/` du ZIP de rendu (non publié). Les accuracies déterministes retrouvent
+exactement les valeurs d'origine (91,37 / 91,52 / 91,83 %). Les temps d'entraînement viennent des
+historiques d'origine (machines différentes).
+
+| Méthode | Accuracy (%) | NLL | ECE | AUROC OOD MI |
+|---|---|---|---|---|
+| Déterministe | 91,57 ± 0,23 | 0,240 | 0,0171 | sans objet |
+| Déterministe + TS | 91,57 ± 0,23 | 0,233 | 0,0055 | sans objet |
+| MC Dropout (T = 30) | 91,60 ± 0,21 | 0,236 | 0,0063 | **0,872 ± 0,035** |
+| Deep Ensemble (M = 3) | **92,32** | **0,215** | 0,0071 | 0,821 |
+
+Les conclusions sont les mêmes que pour la campagne réentraînée ci-dessous, qui sert de
+contrôle de reproductibilité indépendant. Les deux campagnes restent dans des dossiers distincts
+et ne doivent pas être mélangées.
+
+## Résultats de la campagne réentraînée (test officiel)
 
 | Méthode | Accuracy (%) | NLL | Brier | ECE |
 |---|---|---|---|---|
