@@ -42,10 +42,10 @@ Enfin, chaque exécution conserve sa configuration et ses empreintes de fichiers
 | Pourquoi une calibration conforme indépendante ? | La température est déjà un paramètre ajusté sur sa calibration ; le score conforme doit ensuite être calibré sur des données réservées indépendantes. |
 | Peut-on appeler ces résultats définitifs ? | Il faut préciser la campagne. Les métriques des checkpoints originaux ont été relues depuis leurs fichiers, sans nouvelle inférence test ; les tableaux détaillés de #38 proviennent d'une campagne réentraînée. Ne pas les mélanger. |
 
-## Avant la répétition
-- Utiliser le nombre de tests confirmé par la dernière CI ; le run 47550772594 est déclenché sur la dernière tête documentaire et doit être vérifié avant de citer un statut. Ne pas additionner les matrices de tests qui se recouvrent.
+## État GitHub au 6 décembre 2026\n\nLa PR #33 a été fusionnée dans `dev` le 6 décembre. Les contributions #36 et #37 ont ensuite été fusionnées ; le run CI 47685759560 sur `dev` est réussi. La campagne du workflow #37 archive les seeds 43/44 ; le contrôle des checkpoints originaux seed 42 est documenté séparément dans le kit OneDrive et ne doit pas être confondu avec cet artefact.\n\n## Avant la répétition
+- Statut vérifié le 6 décembre : PR #33 fusionnée dans `dev` (CI du merge run 47679596027 réussie), puis #36 et #37 fusionnées ; la CI de `dev` après la fusion de #37 est verte (run 47685759560). Ces contrôles valident le logiciel et les tests exécutés, pas à eux seuls les résultats scientifiques.
 - Remplacer l'exemple synthétique par l'archive validée, ou garder une mention explicite de son caractère illustratif.
 - Vérifier le nom du dataset, les seeds, le nombre de passes, le matériel, les durées et les chiffres des slides.
 - Préparer une copie locale du HTML et une capture de secours ; tester l'ouverture hors ligne.
 - Faire une répétition chronométrée et confirmer la répartition de parole avec le groupe.
-- Ne pas annoncer la PR #33 comme fusionnée : elle reste ouverte ; les demandes de revue sont renouvelées et la CI de la dernière tête documentaire est en cours.
+- La PR #33 est bien fusionnée. Les PR #36 et #37 le sont également ; les PR #34 et #38 restent à traiter selon leurs propres revues et validations.
