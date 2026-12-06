@@ -1,7 +1,9 @@
 """Temperature Scaling et diagrammes de fiabilité (Issue #20).
 
-La température est ajustée **uniquement sur le split de calibration**, puis
-appliquée telle quelle au test (et aux données décalées / OOD).
+La température est ajustée **uniquement sur le split réservé à l'ajustement de T**,
+puis appliquée telle quelle au test (et aux données décalées / OOD). Dans le
+protocole final du projet, ce split est la validation ; le split `calibration`
+reste indépendant et sert exclusivement à la prédiction conforme.
 
 Fonctionne avec :
 - des logits ``[N, C]`` (CNN classique) ;
@@ -53,7 +55,7 @@ class TemperatureScaler:
         return z
 
     def fit(self, scores, labels, from_probs: bool = False) -> "TemperatureScaler":
-        """Ajuste T sur le split de calibration.
+        """Ajuste T sur le split dédié à l'ajustement de la température (validation dans le protocole final).
 
         ``scores`` : logits ``[N, C]`` (``from_probs=False``) ou probabilités
         MC ``[T, N, C]`` / ``[N, C]`` (``from_probs=True``).
@@ -86,7 +88,7 @@ class TemperatureScaler:
     def transform(self, scores, from_probs: bool | None = None) -> np.ndarray:
         """Renvoie les probabilités calibrées ``[N, C]``."""
         if self.temperature is None:
-            raise RuntimeError("appeler fit() sur le split de calibration avant transform()")
+            raise RuntimeError("appeler fit() sur le split d'ajustement de T avant transform()")
         fp = self._from_probs if from_probs is None else from_probs
         return _scale(self._prepare(scores, fp), self.temperature, fp)
 
