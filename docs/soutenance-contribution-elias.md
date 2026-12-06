@@ -1,28 +1,31 @@
 # Soutenance — contribution d'Elias
 
-Source de contenu pour les slides et les notes orales ; ce fichier n'est pas un export PowerPoint. Les résultats sont présentés avec leur provenance : campagne originale OneDrive, campagne réentraînée d'Omar et campagne réentraînée du workflow d'Elias ne sont pas interchangeables.
+Ce document prépare la partie MC Dropout, incertitude épistémique et expériences associées. Il distingue les résultats sur checkpoints originaux, la campagne réentraînée d'Omar et le workflow réentraîné d'Elias.
 
 ## Slide 1 — Estimer l'incertitude épistémique
 
 **À afficher**
 
-- Même CNN et même checkpoint pour la comparaison déterministe / MC Dropout.
-- À l'inférence, activer les couches Dropout, garder les éventuelles couches BatchNorm en mode évaluation.
+- Même architecture et même checkpoint pour la comparaison déterministe / MC Dropout.
+- En mode MC, seul le dropout prévu par SimpleCNN est réactivé.
 - Approximation de la prédictive :
-  \[
-  p(y\mid x,\mathcal D) \approx \frac{1}{T}\sum_{t=1}^{T}
-  \operatorname{softmax}(f_{w_t}(x)), \quad T=30.
-  \]
+
+\[
+p(y\mid x,\mathcal D) \approx \frac{1}{T}\sum_{t=1}^{T}
+\operatorname{softmax}(f_{w_t}(x)), \quad T=30.
+\]
+
 - Incertitude épistémique estimée par l'information mutuelle :
-  \[
-  I[y,w\mid x,\mathcal D]
-  = H\!\left[\mathbb E_w p(y\mid x,w)\right]
-  - \mathbb E_w H[p(y\mid x,w)].
-  \]
+
+\[
+I[y,w\mid x,\mathcal D]
+= H\!\left[\mathbb E_w p(y\mid x,w)\right]
+- \mathbb E_w H[p(y\mid x,w)].
+\]
 
 **Notes orales**
 
-« Une prédiction déterministe ne décrit pas la variabilité des modèles compatibles avec les données. Le MC Dropout garde le même réseau et échantillonne plusieurs masques à l'inférence. La différence entre l'entropie de la prédictive moyenne et l'entropie moyenne des passes fournit notre estimateur de l'information mutuelle. C'est une mesure liée au modèle et à l'approximation, pas une probabilité d'erreur ni une garantie de détecter chaque erreur. »
+« Une prédiction déterministe ne décrit pas la variabilité des prédictions obtenues avec différents masques dropout. MC Dropout garde le même réseau et échantillonne plusieurs masques à l'inférence. La différence entre l'entropie de la prédictive moyenne et l'entropie moyenne des passes fournit notre estimateur de l'information mutuelle. C'est une mesure d'incertitude liée au modèle et à l'approximation, pas une probabilité d'erreur ni une garantie de détecter chaque erreur. »
 
 ## Slide 2 — Protocole commun et reproductibilité
 
@@ -35,19 +38,20 @@ Source de contenu pour les slides et les notes orales ; ce fichier n'est pas un 
 | Seeds d'entraînement | 42, 43, 44 |
 | Passes MC | 30 |
 
-- Un manifeste de splits commun, identifié par SHA-256.
-- Checkpoints identifiés par seed et empreinte ; comparaison déterministe/MC appariée sur le même checkpoint.
+- Manifeste de splits commun, identifié par SHA-256.
+- Checkpoints identifiés par seed et empreinte.
+- Comparaison déterministe/MC appariée sur le même checkpoint.
 - Exports calibration/test distincts, avec labels, identifiants, classes et métadonnées.
 
 **Notes orales**
 
-« Les trois méthodes réutilisent les mêmes indices ; changer la seed d'entraînement ne change pas le split. Les métadonnées relient chaque prédiction au checkpoint et au manifeste exact. Les archives de calibration et de test restent distinctes, et les identifiants permettent de contrôler leur séparation. »
+« Les trois seeds d'entraînement réutilisent les mêmes indices : changer la seed du modèle ne change pas le split. Les métadonnées relient chaque prédiction au checkpoint et au manifeste exact. Les archives de calibration et de test restent distinctes, et les identifiants permettent de contrôler leur séparation. »
 
 ## Slide 3 — Résultats : distinguer les campagnes
 
 ### Campagne sur les checkpoints originaux — PR #38
 
-Les résultats publiés dans `results/final/evaluation-originaux/` proviennent des checkpoints originaux OneDrive 42/43/44, exécutés avec le script d'évaluation final d'Omar sur l'arbre d'intégration local identifié dans la PR #38. Les fichiers de résultats et la provenance sont publiés dans cette PR ; le kit binaire des checkpoints originaux reste séparé sur OneDrive.
+Les résultats principaux du rapport V2 proviennent des checkpoints originaux OneDrive 42/43/44, évalués par le script final d'Omar. Les résultats et leur provenance sont publiés dans `results/final/evaluation-originaux/`. Les poids originaux restent fournis séparément dans le kit OneDrive.
 
 | Mesure | Résultat publié |
 |---|---:|
@@ -58,11 +62,11 @@ Les résultats publiés dans `results/final/evaluation-originaux/` proviennent d
 | ECE CNN déterministe avant TS | 0,0171 |
 | ECE CNN déterministe après TS | 0,0055 |
 
-Ces chiffres sont ceux de la campagne originale. La PR #38 indique que la température est ajustée sur validation, et que la calibration conforme utilise un split indépendant. Le script, les poids et les résultats sont identifiés par empreintes ; la publication GitHub des résultats ne constitue pas une nouvelle exécution des inférences.
+La température est ajustée sur validation ; la prédiction conforme utilise un split de calibration indépendant. Les poids, le script et les résultats sont identifiés par empreintes. La publication des fichiers ne signifie pas que les inférences ont été relancées sur le HEAD GitHub actuel.
 
 ### Campagne réentraînée d'Omar — PR #38
 
-Cette campagne constitue un contrôle de reproductibilité distinct ; elle ne remplace pas les poids originaux.
+Cette campagne constitue un contrôle de reproductibilité distinct ; elle ne remplace pas les checkpoints originaux.
 
 | Méthode | Accuracy | NLL | ECE | AUROC OOD |
 |---|---:|---:|---:|---:|
@@ -71,13 +75,13 @@ Cette campagne constitue un contrôle de reproductibilité distinct ; elle ne re
 | MC Dropout T=30 | 91,61 ± 0,19 % | 0,237 | 0,0084 | 0,901 (MI) |
 | Deep Ensemble M=3 | 92,20 % | 0,217 | 0,0058 | 0,859 (MI) |
 
-Autres résultats de cette campagne : MI MC de 0,074 sur les erreurs contre 0,021 sur les bonnes prédictions ; couverture conforme alpha=0,1 de 0,893 à 0,897 ; coûts CPU rapportés de 0,19 ms/image (déterministe), 5,9 ms/image (MC ×30) et 0,61 ms/image (ensemble ×3).
+Autres résultats de cette campagne : MI MC moyenne de 0,074 sur les erreurs contre 0,021 sur les bonnes prédictions ; couverture conforme alpha=0,1 de 0,893 à 0,897 ; coûts CPU rapportés de 0,19 ms/image (déterministe), 5,9 ms/image (MC ×30) et 0,61 ms/image (ensemble ×3).
 
 ### Campagne réentraînée du workflow Elias
 
-Le workflow `.github/workflows/elias-mc-ood-retrained.yml` a terminé avec succès sur le commit `5207811a85ee27889dc0964b99b4ee09bb73fe2d` (run 47677004534). Les étapes de réentraînement 42/43/44, exports déterministes/MC T=30, OOD/shift, validation des sorties et publication de l'artefact ont réussi. L'artefact `elias-mc-ood-retrained-three-seeds` porte l'ID 16003162060.
+Le workflow `.github/workflows/elias-mc-ood-retrained.yml` a terminé avec succès sur le commit `5207811a85ee27889dc0964b99b4ee09bb73fe2d` (run 47677004534). Le réentraînement 42/43/44, les exports déterministes/MC T=30, l'évaluation OOD/shift, la validation des sorties et la publication de l'artefact ont réussi. L'artefact `elias-mc-ood-retrained-three-seeds` porte l'ID 16003162060.
 
-Cette campagne est explicitement réentraînée et ne représente pas les checkpoints originaux. Le run a été déclenché sur un commit antérieur à la tête actuelle `dea6bee` ; il ne constitue donc pas une nouvelle exécution sur le HEAD actuel.
+Cette campagne est explicitement réentraînée et ne représente pas les checkpoints originaux. Le run a été déclenché sur un commit antérieur à la tête finale de la branche ; il ne constitue donc pas une nouvelle exécution sur le HEAD actuel.
 
 ### Workflow historique Elias 43/44
 
@@ -85,10 +89,9 @@ Le workflow `elias-mc-ood.yml` récupère les checkpoints 43/44 de l'artefact ba
 
 ## Slide 4 — OOD, distribution shift et limites
 
-- ID : test officiel Fashion-MNIST.
-- OOD sémantique : test MNIST ; ses labels ne sont pas comparés aux dix classes vêtements.
-- Shifts contrôlés dans le workflow Elias : bruit gaussien, rotation, contraste et flou, chacun à trois sévérités.
-- Scores de détection : entropie prédictive, information mutuelle et (1-\)confiance maximale ; métriques AUROC, average precision et FPR@95TPR.
+- La campagne principale publiée dans #38 évalue MNIST comme OOD sémantique et sept familles de perturbations à cinq sévérités.
+- Le workflow réentraîné d'Elias évalue quatre familles de shift à trois sévérités : bruit gaussien, rotation, contraste et flou.
+- Les scores considérés sont l'entropie prédictive, l'information mutuelle et (1-\)confiance maximale ; les métriques incluent AUROC, average precision et FPR@95TPR.
 - Les corruptions synthétiques ne représentent pas tous les shifts réels. Les résultats restent spécifiques à SimpleCNN, Fashion-MNIST et au protocole CPU.
 
 **Notes orales**
@@ -103,14 +106,21 @@ Le workflow `elias-mc-ood.yml` récupère les checkpoints 43/44 de l'artefact ba
 | Pourquoi 30 passes MC ? | C'est le protocole fixé et journalisé pour les comparaisons. |
 | La MI est-elle une probabilité d'erreur ? | Non. C'est une estimation d'incertitude épistémique dépendante du modèle et de l'approximation. |
 | Pourquoi la même seed de split ? | Pour apparier les exemples entre méthodes et seeds d'entraînement. |
-| Les résultats réentraînés sont-ils ceux des checkpoints originaux ? | Non. Les deux campagnes sont séparées et doivent être citées avec leur provenance. |
-| Le workflow 43/44 valide-t-il le protocole à trois seeds ? | Non. La campagne originale à trois checkpoints est celle publiée dans #38 ; le workflow 43/44 reste partiel. |
-| Le workflow réentraîné d'Elias a-t-il fonctionné ? | Oui, run 47677004534 réussi et artefact publié, mais sur le commit 5207811, pas sur le HEAD actuel. |
+| Les résultats réentraînés sont-ils ceux des checkpoints originaux ? | Non. Les campagnes sont séparées et doivent être citées avec leur provenance. |
+| Le workflow 43/44 valide-t-il le protocole à trois seeds ? | Non. Il est partiel ; les résultats originaux à trois checkpoints sont publiés séparément dans #38. |
+| Le workflow réentraîné d'Elias a-t-il fonctionné ? | Oui, run 47677004534 et artefact 16003162060 ; il a été exécuté sur le commit 5207811, pas sur le HEAD actuel. |
 
-## État de la PR #34 — 6 décembre 2026
+## État GitHub au 6 décembre 2026
 
-- HEAD actuel : `dea6bee120df5b85f00f36ed07b745b03207fe73`.
-- Synchronisation : 0 commit de retard sur `dev`.
-- CI : run 47685954233 réussi.
-- Les anciennes demandes de modifications d'Aminata restent enregistrées ; une nouvelle revue indépendante est nécessaire pour confirmer que la séparation entre workflow partiel #34 et campagne originale #38 répond à ses demandes.
-- La revue d'Omar approuvant une tête précédente a été dismissée après de nouveaux commits. Il faut donc une nouvelle approbation sur le HEAD final.
+- PR #34 — MC Dropout et incertitude : fusionnée dans `dev` après approbations d'Omar et d'Aminata sur le HEAD `c6c8f52` ; CI 47693912016 réussie.
+- PR #37 — baseline multi-seed 43/44 : fusionnée dans `dev` après intégration de #36 ; le diff résiduel portait sur le workflow et le script de synthèse.
+- PR #39 — validation multi-seed et support : fusionnée dans `dev` après approbation d'Omar ; CI verte et contrôles de l'archive de soutenance.
+- PR #40 — intégration de `dev` vers `main` : ouverte, en attente d'approbations indépendantes et de fusion. CI de `dev` sur `f782b54` réussie (run 47696254927).
+
+## À terminer pour ma partie
+
+- Vérifier que les slides utilisent les chiffres de la campagne originale de #38 pour le rapport V2.
+- Garder les chiffres des campagnes réentraînées séparés.
+- Si l'artefact du workflow Elias est cité, préciser le commit d'exécution et le statut réentraîné.
+- Faire une répétition chronométrée de la partie MC Dropout, des résultats et des limites.
+- Vérifier les supports après intégration finale dans `main`.
