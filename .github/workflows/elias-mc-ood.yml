@@ -1,9 +1,8 @@
 name: Elias MC Dropout and OOD-shift experiments
 
 on:
-  push:
-    branches:
-      - feature/probabilistic-models
+  # Les expériences MC/OOD peuvent durer plusieurs heures. Les lancer
+  # explicitement après synchronisation et validation des trois checkpoints.
   workflow_dispatch:
 
 permissions:
