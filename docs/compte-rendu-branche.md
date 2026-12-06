@@ -1,4 +1,6 @@
-# Compte-rendu — branche `feature/probabilistic-models`
+# Compte-rendu historique — branche `feature/probabilistic-models`
+
+> **Note de statut au 6 décembre 2026 :** ce document conserve le compte rendu du checkout expérimental initial d'Elias (environnement Windows/Python 3.15/PyTorch 2.15 et ancien split 50k/5k/5k). Il ne décrit pas l'environnement commun final ni les résultats collectifs finaux. Les tickets #12–#17 ont depuis été intégrés par la PR #34, fusionnée dans `dev`. Pour les résultats et le protocole de référence, consulter [le support de soutenance actualisé](soutenance-contribution-elias.md), [la recette MC/OOD](recette-mc-ood-elias.md) et [les résultats finaux](resultats-evaluation-finale.md).
 
 Missions GitHub attribuées à Elias (`eliascre`) : **#12 à #17**. Toutes les expériences ci-dessous ont été exécutées localement ; les chiffres proviennent des fichiers JSON de `results/` (aucun résultat inventé). Matériel : CPU uniquement (`torch 2.15.0+cpu`, `torchvision 0.29.2+cpu`, Python 3.15, Windows).
 
