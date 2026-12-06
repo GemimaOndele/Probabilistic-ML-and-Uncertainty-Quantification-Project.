@@ -1,13 +1,10 @@
 # Résultats de l'évaluation finale : calibration, OOD, robustesse et coûts
 
-Responsable : Omar (issues #19 à #23). Tous les chiffres viennent de
-`results/final/evaluation-reentraine/` (tableaux CSV, `summary.json`, `RESULTATS.md`, figures),
-produits par `scripts/run_final_evaluation.py`, campagne `reentraine-omar-2026-12-05`.
+Responsable : Omar (issues #19 à #23). Deux campagnes sont disponibles, toutes deux produites par `scripts/run_final_evaluation.py` :
+- [Résultats principaux sur les trois checkpoints originaux](../results/final/evaluation-originaux/RESULTATS.md) : `originaux-onedrive` (6 décembre 2026).
+- [Contrôle de reproductibilité sur les checkpoints réentraînés](../results/final/evaluation-reentraine/RESULTATS.md) : `reentraine-omar-2026-12-05`.
 
-> **Statut :** ce tableau est la **campagne réentraînée d'Omar**, une reproduction indépendante.
-> Il ne faut pas le mélanger au tableau baseline d'Aminata (checkpoints originaux). Si les
-> originaux sont évalués avant le rendu, leurs résultats iront dans un dossier séparé
-> (`results/final/evaluation-originaux/`) sans écraser celui-ci.
+> Le rapport V2 transmis au groupe utilise les originaux. Les deux campagnes ont des tableaux, figures et manifestes distincts. Ne pas les mélanger.
 
 ## Protocole
 - **Données** : Fashion-MNIST, manifeste 80/10/10 d'Aminata (seed de split 42,
@@ -130,9 +127,9 @@ augmentation de données.
 5,9 ms par image (30 passes, environ 30 fois plus). Deep Ensemble : 0,61 ms par image, mais
 3 fois les paramètres (1,26 M) et 3 fois le temps d'entraînement (environ 495 s contre 165 s).
 
-## Lecture critique
+## Lecture critique de la campagne réentraînée
 0. L'écart d'accuracy entre MC Dropout et le modèle déterministe (+0,02 point) est bien
-   inférieur à l'écart-type entre seeds : **ce n'est pas une amélioration significative**.
+   inférieur à l'écart-type entre seeds : **ces résultats ne démontrent pas un gain d'accuracy** (aucun test de significativité n'est rapporté).
    L'apport de MC Dropout porte sur l'incertitude, pas sur l'accuracy.
 1. Le Temperature Scaling divise l'ECE du modèle déterministe par environ 2. Il améliore peu
    MC Dropout, qui est déjà presque calibré (T ≈ 0,98).
@@ -145,6 +142,13 @@ augmentation de données.
 4. Limites : un seul dataset OOD (MNIST, assez éloigné de Fashion-MNIST), un ensemble de
    3 membres seulement, une robustesse mesurée sur 2 000 images, et des checkpoints
    réentraînés (voir la provenance ci-dessus).
+
+## Lecture critique des résultats principaux (originaux)
+
+- MC Dropout T=30 conserve une accuracy comparable (91,60 % contre 91,57 %), mais la MI moyenne est 0,0804 nat sur les erreurs contre 0,0210 sur les bonnes prédictions. AUROC MI OOD 0,872 (contre 0,7285 pour l'entropie déterministe).
+- Le Temperature Scaling réduit l'ECE déterministe de 0,0171 à 0,0055 sans modifier l'accuracy. L'ECE MC+TS est 0,0049, la plus basse des méthodes comparées dans cette campagne.
+- Deep Ensemble M=3 obtient la meilleure accuracy (92,32 %), NLL (0,2152) et Brier (0,1116) ; sa MI OOD est moins discriminante (AUROC 0,8213).
+- Les couvertures conformes observées sont proches de 90 %, mais la garantie marginale n'est pas une garantie par classe. Les temps d'entraînement historiques ne sont pas strictement comparables entre machines.
 
 ## Reproduire
 ```bash
