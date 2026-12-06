@@ -54,6 +54,7 @@ jobs:
           python scripts/export_predictions.py \
             --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
             --seeds 43 44 --mc-passes 30 \
+            --status pending_originals_campaign_execution \
             --checkpoint-template results/checkpoints/baseline_aminata_{dataset}_seed{seed}.pt \
             --out-dir results/mc-exports-seeds43-44
       - name: Run OOD and distribution shift (seeds 43 and 44)
@@ -84,7 +85,7 @@ jobs:
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
           assert manifest["dataset"] == "Fashion-MNIST"
           assert manifest["split_seed"] == 42
-          assert manifest["status"] == "exploratory_pending_dataset_validation_issue_5_11"
+          assert manifest["status"] == "pending_originals_campaign_execution"
           runs = manifest["runs"]
           expected = {(seed, method) for seed in (43, 44) for method in ("deterministic", "mc_dropout")}
           actual = {(row["training_seed"], row["method"]) for row in runs}
@@ -120,11 +121,11 @@ jobs:
                   assert metadata["training_seed"] == seed and metadata["method"] == method
                   assert metadata["split"] == split_name and metadata["num_examples"] == n_expected
                   assert metadata["provenance"]["split_indices_sha256"] == expected_manifest_sha
-                  assert metadata["status"] == "exploratory_pending_dataset_validation_issue_5_11"
+                  assert metadata["status"] == "pending_originals_campaign_execution"
                   assert metadata["num_passes"] == (30 if method == "mc_dropout" else 1)
 
           ood = json.loads(ood_path.read_text(encoding="utf-8"))
-          assert ood["status"] == "pending_seed42_provenance_confirmation"
+          assert ood["status"] == "pending_originals_campaign_execution"
           assert ood["protocol"]["mc_passes"] == 30
           per_seed = ood["per_seed"]
           assert [row["seed"] for row in per_seed] == [43, 44]
@@ -148,7 +149,7 @@ jobs:
                   assert all(math.isfinite(float(value)) for value in values), f"non-finite metrics: seed={row['seed']} condition={name}"
 
           print("Validated 4 prediction runs, 8 calibration/test archives, hashes, IDs, probability shapes, and OOD/shift metrics for seeds 43/44.")
-          print("Scientific status remains explicitly pending seed-42 provenance; this run does not claim a final three-seed result.")
+          print("Original-checkpoint campaign remains incomplete: this run covers seeds 43/44 only and does not claim a final three-seed result.")
           PY
       - name: Upload experiment outputs
         if: always()
