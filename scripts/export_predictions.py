@@ -279,6 +279,7 @@ def main(args: argparse.Namespace) -> None:
                     split_indices_sha256=indices_sha,
                     data_manifest_sha256=data_sha,
                     git_commit=commit,
+                    status=args.status,
                 )
                 write_json_exclusive(f"{prefix}-metadata.json", metadata)
                 created = True
@@ -289,7 +290,9 @@ def main(args: argparse.Namespace) -> None:
         )
 
     runs, timing_rows = collect_results(out_dir, dataset)
-    manifest = build_manifest(runs, dataset=dataset, split_seed=args.split_seed)
+    manifest = build_manifest(
+        runs, dataset=dataset, split_seed=args.split_seed, status=args.status
+    )
     for derived in ("manifest.json", "timing.json"):
         if args.resume and (out_dir / derived).exists():
             (out_dir / derived).unlink()
@@ -307,6 +310,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val-size", type=int, default=6000)
     parser.add_argument("--calib-size", type=int, default=6000)
     parser.add_argument("--mc-passes", type=int, default=30)
+    parser.add_argument(
+        "--status",
+        default="exploratory_pending_dataset_validation_issue_5_11",
+        help="provenance status recorded in every archive and the export manifest",
+    )
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--device", default="cpu", choices=("cpu", "cuda"))
     parser.add_argument("--limit", type=int, default=None, help="taille max par split (démo/tests)")
