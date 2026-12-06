@@ -2,7 +2,7 @@
 
 MSc2 IA — ECE Paris 2026–2027. Sujet 5 : classification d'images avec quantification de l'incertitude épistémique.
 
-CNN classique vs MC Dropout ; Deep Ensembles optionnels. Fashion-MNIST retenu pour la convergence du code ; artefacts et validation scientifique collective attendus. Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
+CNN classique vs MC Dropout ; Deep Ensembles optionnels. Fashion-MNIST retenu ; split officiel 80/10/10 et test indépendant. Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
 
 ## Équipe
 - Gémima : `feature/project-integration`
@@ -13,9 +13,9 @@ CNN classique vs MC Dropout ; Deep Ensembles optionnels. Fashion-MNIST retenu po
 PR regroupées vers `dev`, puis vers `main` après revue et tests. Conserver les branches permanentes, utiliser des merge commits, synchroniser depuis dev avant chaque PR. Référencer les Issues dans les commits.
 
 ## Livrables
-ZIP avec code reproductible et rapport PDF 8–12 pages hors annexes : 5 décembre 2026. Soutenance : 7 décembre.
+ZIP avec code reproductible, rapport PDF principal (8 à 12 pages) et annexes complémentaires : 6 décembre 2026, 19 h (Paris). Soutenance : 7 décembre.
 
-Les commandes d'entraînement seront complétées après implémentation des modules spécialisés.
+Voir README_AMINATA.md pour l'entraînement baseline et les documents scientifiques ci-dessous.
 
 
 ## Installation et vérification
@@ -35,7 +35,7 @@ Les dépendances directes sont figées ; environment.txt enregistre la résoluti
 
 Documents : [cadrage](docs/cadrage.md), [architecture](docs/architecture.md), [interfaces](docs/contrat-technique.md), [protocole](docs/protocole-experimental.md), [contrôle GitHub](docs/validation-github.md).
 
-La commande de smoke test valide l'environnement et des probabilités synthétiques ; les entraînements et résultats scientifiques restent à implémenter dans les tickets spécialisés. Dataset configuré : Fashion-MNIST ; la sélection logicielle ne valide pas les artefacts scientifiques.
+La commande de smoke test valide l'environnement et des probabilités synthétiques ; les entraînements et résultats scientifiques sont documentés séparément. Dataset configuré : Fashion-MNIST ; la sélection logicielle ne valide pas les artefacts scientifiques.
 Pour les expériences futures, fixer aussi NumPy, PyTorch, CUDA et les workers de chargement ; consigner les limites de déterminisme matériel et les versions. PYTHONHASHSEED doit être défini avant le lancement si le code dépend du hash Python.
 
 
@@ -69,3 +69,7 @@ Une [interface HTML locale](docs/demo-synthetique.html) illustre la lecture des 
 python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale
 ```
 Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les chemins `calibration`, `test`, `metadata` relatifs au manifeste. Fournir exactement une paire déterministe/MC pour chaque seed configurée. La commande refuse un dataset non validé, les checkpoints appariés différents, les différences d'identifiants/labels/ordre des classes et les nombres de passes incorrects. Elle produit les exports individuels et `summary.json` (moyennes, écarts-types échantillonnaux et différences appariées). Elle ne lance pas l'entraînement. Les fichiers sources doivent rester inchangés durant l'évaluation.
+
+## Contribution probabiliste d'Elias
+
+MC Dropout T=30, information mutuelle et Deep Ensembles ; [formulation](docs/formulation-probabiliste.md), [veille](docs/etat-art-bayesian-cnn.md), [suivi des missions](docs/suivi-missions.md), [recette MC/OOD](docs/recette-mc-ood-elias.md), [support oral](docs/soutenance-contribution-elias.md). Utiliser l'environnement commun et le manifeste officiel (seed 42, 48k/6k/6k, test 10k) ; consulter les commandes actualisées de la recette. Les trois poids originaux sont disponibles dans le kit OneDrive, mais le workflow historique GitHub ne contient que les seeds 43/44. Le workflow `elias-mc-ood-retrained.yml` est une campagne réentraînée distincte. Ne pas mélanger ses chiffres avec ceux des originaux. Les résultats définitifs d'Omar sur les trois checkpoints originaux sont publiés dans la [PR #38](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./pull/38) (`results/final/evaluation-originaux/`). Les résultats réentraînés constituent un contrôle de reproductibilité distinct ; les workflows historiques d'Elias ne sont pas la source des résultats du rapport final.

@@ -1,0 +1,170 @@
+name: Elias MC Dropout and OOD — reproducible retrained campaign
+
+on:
+  # First run from the feature branch when this workflow is introduced/updated.
+  # Manual dispatch remains available after the workflow reaches the default branch.
+  push:
+    branches:
+      - feature/probabilistic-models
+    paths:
+      - .github/workflows/elias-mc-ood-retrained.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  mc-ood-retrained:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-probabilistic-models.txt
+
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.5.1+cpu torchvision==0.20.1+cpu --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-probabilistic-models.txt
+
+      - name: Download the frozen official split manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: fashion-mnist-simplecnn-seeds-43-44
+          path: baseline-artifact
+          repository: GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project.
+          run-id: 47307793824
+          github-token: ${{ github.token }}
+
+      - name: Prepare datasets and official manifest
+        run: |
+          set -euo pipefail
+          mkdir -p results/splits results/checkpoints results/histories
+          cp baseline-artifact/splits/aminata_fashion-mnist_80-10-10_seed42.json results/splits/
+          python scripts/download_datasets.py --datasets fashion-mnist --root data/raw --manifest results/data_manifest.json
+          sha256sum results/splits/aminata_fashion-mnist_80-10-10_seed42.json
+
+      - name: Train a consistently labelled replacement campaign (seeds 42, 43, 44)
+        run: |
+          set -euo pipefail
+          for seed in 42 43 44; do
+            python scripts/train_baseline.py \
+              --dataset fashion-mnist \
+              --seed "$seed" \
+              --split-seed 42 \
+              --epochs 10 \
+              --batch-size 128 \
+              --lr 0.001 \
+              --weight-decay 0.0001 \
+              --dropout-p 0.25 \
+              --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
+              --checkpoint "results/checkpoints/retrained_fashion-mnist_seed${seed}.pt" \
+              --history "results/histories/retrained_fashion-mnist_seed${seed}.json"
+          done
+
+      - name: Export deterministic and MC predictions (T=30)
+        run: |
+          python scripts/export_predictions.py \
+            --dataset fashion-mnist \
+            --split-seed 42 \
+            --seeds 42 43 44 \
+            --mc-passes 30 \
+            --status retrained_github_not_originals \
+            --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
+            --data-manifest results/data_manifest.json \
+            --checkpoint-template "results/checkpoints/retrained_{dataset}_seed{seed}.pt" \
+            --out-dir results/mc-exports-retrained-three-seeds
+
+      - name: Run OOD and distribution-shift evaluation (T=30)
+        run: |
+          python scripts/run_ood_shift.py \
+            --indices results/splits/aminata_fashion-mnist_80-10-10_seed42.json \
+            --seeds 42 43 44 \
+            --mc-passes 30 \
+            --campaign retrained-github \
+            --checkpoint-template "results/checkpoints/retrained_{dataset}_seed{seed}.pt" \
+            --batch-size 256 \
+            --out-dir results/ood-shift-retrained-three-seeds
+
+      - name: Validate provenance and complete three-seed outputs
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path("results")
+          mc_dir = root / "mc-exports-retrained-three-seeds"
+          ood_dir = root / "ood-shift-retrained-three-seeds"
+          manifest_path = mc_dir / "manifest.json"
+          ood_path = ood_dir / "ood_shift_summary.json"
+          split_path = root / "splits/aminata_fashion-mnist_80-10-10_seed42.json"
+          assert manifest_path.is_file() and ood_path.is_file() and split_path.is_file()
+
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          assert manifest["dataset"] == "Fashion-MNIST"
+          assert manifest["split_seed"] == 42
+          assert manifest["status"] == "retrained_github_not_originals"
+          expected = {(seed, method) for seed in (42, 43, 44) for method in ("deterministic", "mc_dropout")}
+          actual = {(row["training_seed"], row["method"]) for row in manifest["runs"]}
+          assert actual == expected, f"incomplete prediction matrix: {actual}"
+          for row in manifest["runs"]:
+              for key in ("calibration", "test"):
+                  path = mc_dir / row[key]
+                  assert path.is_file(), f"missing {path}"
+                  assert hashlib.sha256(path.read_bytes()).hexdigest() == row["sha256"][key]
+
+          ood = json.loads(ood_path.read_text(encoding="utf-8"))
+          assert ood["campaign"] == "retrained-github"
+          assert ood["status"] == "retrained_campaign_not_originals"
+          assert ood["protocol"]["mc_passes"] == 30
+          assert [row["seed"] for row in ood["per_seed"]] == [42, 43, 44]
+          for row in ood["per_seed"]:
+              assert row["mc_passes"] == 30
+              assert len(row["checkpoint_sha256"]) == 64
+              assert row["split_manifest_sha256"] == hashlib.sha256(split_path.read_bytes()).hexdigest()
+              assert set(row["conditions"]) == {"clean", "mnist_ood"} | {
+                  f"{kind}_severity_{severity}"
+                  for kind in ("gaussian_noise", "rotation", "contrast", "blur")
+                  for severity in (1, 2, 3)
+              }
+
+          provenance = {
+              "campaign": "retrained-github",
+              "warning": "This is a reproducible retrained campaign, not an evaluation of Aminata's original OneDrive checkpoints.",
+              "code_commit": __import__("subprocess").check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "split_manifest_sha256": hashlib.sha256(split_path.read_bytes()).hexdigest(),
+              "checkpoints": {
+                  str(seed): hashlib.sha256((root / f"checkpoints/retrained_fashion-mnist_seed{seed}.pt").read_bytes()).hexdigest()
+                  for seed in (42, 43, 44)
+              },
+              "training_histories": {
+                  str(seed): f"results/histories/retrained_fashion-mnist_seed{seed}.json"
+                  for seed in (42, 43, 44)
+              },
+          }
+          (root / "retrained-campaign-provenance.json").write_text(
+              json.dumps(provenance, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+          )
+          print("Validated 3 retrained checkpoints, 6 prediction runs, calibration/test archives, T=30 OOD/shift outputs, and provenance.")
+          print("Do not attribute these outputs to the original OneDrive checkpoints.")
+          PY
+
+      - name: Upload retrained campaign evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: elias-mc-ood-retrained-three-seeds
+          path: |
+            results/checkpoints/retrained_fashion-mnist_seed*.pt
+            results/histories/retrained_fashion-mnist_seed*.json
+            results/splits/aminata_fashion-mnist_80-10-10_seed42.json
+            results/mc-exports-retrained-three-seeds/
+            results/ood-shift-retrained-three-seeds/
+            results/retrained-campaign-provenance.json
+          if-no-files-found: error
+          retention-days: 30
