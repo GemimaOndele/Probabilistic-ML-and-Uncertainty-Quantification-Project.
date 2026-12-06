@@ -10,19 +10,7 @@ Le workflow réentraîné d'Elias a également réussi sur le commit `5207811` (
 
 La PR #34 est fusionnée dans `dev` après approbations d'Omar et d'Aminata sur `c6c8f52` et CI 47693912016 réussie. La PR #37 est fusionnée après intégration de #36 ; la PR #39 est fusionnée après approbation d'Omar. La PR #40 (`dev` vers `main`) reste ouverte en attente de revues indépendantes ; la CI de `dev` sur `f782b54` est réussie (run 47696254927).
 
-Le protocole retenu est Fashion-MNIST stratifié en 48 000/6 000/6 000
-(seed de split 42), test officiel séparé (10 000), seeds d'entraînement
-42/43/44 et 30 passes MC. Le branchement explicite du manifeste est disponible
-dans les scripts d'entraînement et d'inférence ; les checkpoints peuvent
-enregistrer son SHA-256, qui est alors vérifié au chargement.
-
-Les tickets #14–#17 restent à **rejouer** sur le manifeste et les checkpoints
-d'Aminata avant de remplacer les preuves exploratoires : ils ne figurent pas
-encore dans la branche `feature/data-baseline` disponible à cette vérification.
-Les éléments existants ne sont donc pas présentés comme résultats finaux.
-Le support oral d'Elias, actualisé au 6 décembre, est préparé dans
-[`soutenance-contribution-elias.md`](soutenance-contribution-elias.md) ; ses
-tableaux et figures restent à compléter après les expériences communes.
+Le paragraphe historique du 2 décembre ci-dessous est conservé comme trace du travail initial ; il ne décrit plus l'état final du projet. Les tickets #12–#17 ont été livrés dans la PR #34 et fusionnés dans `dev`. Les résultats exploratoires de l'ancien split 50k/5k/5k restent des éléments historiques et ne doivent pas être cités comme résultats collectifs finaux. Le support oral d'Elias, actualisé au 6 décembre, est préparé dans [`soutenance-contribution-elias.md`](soutenance-contribution-elias.md).
 
 ## 1. Tickets attribués à Elias
 
