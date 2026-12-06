@@ -5,7 +5,7 @@
 - ID : test officiel Fashion-MNIST (10 000 exemples).
 - Split commun : manifeste stratifié 48 000 / 6 000 / 6 000, split seed 42.
 - Checkpoints de la recette collective : originaux seeds 42, 43 et 44.
-- MC Dropout : exactement 30 passes ; seul le dropout du classifieur est actif.
+- MC Dropout : exactement 30 passes ; seul le dropout prévu par SimpleCNN est actif.
 - Les exports calibration/test conservent labels, sample IDs, classes, hash du checkpoint/manifeste et chronométrage forward.
 
 ## OOD et shifts contrôlés
@@ -29,16 +29,16 @@ Les corruptions représentent un covariate shift contrôlé ; MNIST est une exp�
 Cette campagne a été exécutée avec succès :
 - Run GitHub Actions : [47677004534](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./actions/runs/47677004534).
 - Commit exécuté : `5207811a85ee27889dc0964b99b4ee09bb73fe2d`.
-- Artefact : `elias-mc-ood-retrained-three-seeds`, ID 16003162060, taille 65 927 962 octets.
+- Artefact : `elias-mc-ood-retrained-three-seeds`, ID 16003162060.
 - Les étapes de réentraînement, export déterministe/MC, OOD/shift, validation de la matrice trois seeds et publication de l'artefact ont réussi.
 
-Les sorties sont explicitement marquées `retrained_github_not_originals` / `retrained_campaign_not_originals`. Cette solution fournit une campagne complète à trois seeds, mais ne remplace pas l'évaluation des poids originaux d'Aminata. Le run a été exécuté sur le commit `5207811`, antérieur au HEAD actuel `dea6bee` ; il ne constitue pas une nouvelle exécution sur la tête courante.
+Les sorties sont explicitement marquées `retrained_github_not_originals` / `retrained_campaign_not_originals`. Cette solution fournit une campagne complète à trois seeds, mais ne remplace pas l'évaluation des poids originaux d'Aminata. Le run a été exécuté sur le commit `5207811`, antérieur au HEAD final de la branche ; il ne constitue pas une nouvelle exécution sur la tête courante.
 
 ### Campagne originale — PR #38
 
 Les fichiers originaux seed 42, leurs historiques, métriques et manifestes ont été contrôlés au niveau des fichiers. Les manifestes JSON seed 42 et seeds 43/44 ont les mêmes indices ordonnés ; les différences d'empreinte documentées correspondent à LF/CRLF. Le kit original n'est pas publié dans GitHub et reste fourni séparément.
 
-La campagne `originaux-onedrive` a été exécutée par Omar sur les trois checkpoints originaux 42/43/44, avec son script `run_final_evaluation.py` et un arbre d'intégration local identifié dans #38. Les résultats sont publiés dans la [PR #38](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./pull/38), dans `results/final/evaluation-originaux/`. Le rapport V2 transmis au groupe utilise cette campagne : accuracy déterministe 91,57 %, MC Dropout 91,60 %, Deep Ensemble 92,32 %, AUROC MNIST par MI 0,872 (MC Dropout). Le script, les poids et les résultats sont identifiés par empreintes. La publication GitHub des fichiers ne constitue pas une nouvelle exécution des inférences sur le HEAD actuel.
+La campagne `originaux-onedrive` a été exécutée par Omar sur les trois checkpoints originaux 42/43/44, avec son script `run_final_evaluation.py` et un arbre d'intégration local identifié dans #38. Les résultats sont publiés dans `results/final/evaluation-originaux/`. Le rapport V2 transmis au groupe utilise cette campagne : accuracy déterministe 91,57 %, MC Dropout 91,60 %, Deep Ensemble 92,32 %, AUROC MNIST par MI 0,872 (MC Dropout). Le script, les poids et les résultats sont identifiés par empreintes. La publication GitHub des fichiers ne constitue pas une nouvelle exécution des inférences sur le HEAD actuel.
 
 La PR #38 conserve aussi `evaluation-reentraine` comme contrôle de reproductibilité. Les résultats des campagnes originales et réentraînées ne doivent jamais être agrégés.
 
@@ -52,15 +52,17 @@ python scripts/run_final_evaluation.py --campaign originaux-onedrive --checkpoin
 
 Adapter les chemins aux dossiers réellement extraits. Les poids originaux ne sont pas publiés dans GitHub.
 
-## État de la PR #34
+## État de mes contributions
 
-- HEAD actuel : `dea6bee120df5b85f00f36ed07b745b03207fe73`.
-- Synchronisation : 0 commit de retard sur `dev`.
-- CI : run 47685954233 réussi.
-- Le workflow historique reste limité à 43/44 ; la campagne originale complète est celle publiée dans #38.
-- Le workflow réentraîné a un artefact réussi sur le commit antérieur 5207811, mais n'a pas été relancé sur le HEAD actuel.
-- Les demandes de modifications antérieures doivent être réexaminées par les reviewers ; aucune approbation indépendante nouvelle n'est enregistrée sur le HEAD actuel.
+- PR #34 : fusionnée dans `dev` après approbations d'Omar et d'Aminata sur le HEAD `c6c8f52`, CI 47693912016 réussie.
+- PR #37 : fusionnée dans `dev` après synchronisation avec #36 ; son workflow historique reste limité aux seeds 43/44.
+- PR #39 : fusionnée dans `dev` après approbation d'Omar ; le script de synthèse vérifie les hyperparamètres, les effectifs test et la correspondance manifeste/historique, avec prise en charge LF/CRLF.
+- PR #40 : intégration `dev` vers `main`, ouverte et en attente de revues indépendantes ; CI de `dev` sur `f782b54` réussie (run 47696254927).
 
-## Limites
+## Limites et prochaines vérifications
 
-Les corruptions sont synthétiques et ne représentent pas tous les shifts réels. MNIST est OOD sémantique mais conserve le format 28×28 niveaux de gris. Les résultats restent spécifiques à SimpleCNN, Fashion-MNIST et au protocole CPU.
+- Les corruptions sont synthétiques et ne représentent pas tous les shifts réels.
+- MNIST est OOD sémantique mais conserve le format 28×28 niveaux de gris.
+- Les résultats restent spécifiques à SimpleCNN, Fashion-MNIST et au protocole CPU.
+- Ne pas présenter le workflow historique 43/44 comme une campagne finale à trois seeds.
+- Ne pas présenter la campagne réentraînée d'Elias comme l'évaluation des checkpoints originaux.
