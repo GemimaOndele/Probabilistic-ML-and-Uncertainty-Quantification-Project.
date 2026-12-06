@@ -1,6 +1,13 @@
 name: Elias MC Dropout and OOD — reproducible retrained campaign
 
 on:
+  # First run from the feature branch when this workflow is introduced/updated.
+  # Manual dispatch remains available after the workflow reaches the default branch.
+  push:
+    branches:
+      - feature/probabilistic-models
+    paths:
+      - .github/workflows/elias-mc-ood-retrained.yml
   workflow_dispatch:
 
 permissions:
