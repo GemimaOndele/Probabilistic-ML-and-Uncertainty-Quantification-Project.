@@ -11,7 +11,7 @@ splits dès que ``--conformal-cal`` est fourni.
 Exemple ::
 
     python -m src.evaluation.evaluate --method mc_dropout --dataset cifar10 --seed 42 \
-        --cal results/predictions/mc_dropout_calibration_temperature.npz \
+        --cal results/predictions/mc_dropout_validation_temperature.npz \
         --conformal-cal results/predictions/mc_dropout_calibration_conformal.npz \
         --test results/predictions/mc_dropout_test.npz \
         --ood results/predictions/mc_dropout_svhn.npz \
@@ -106,6 +106,7 @@ def _flatten(prefix: str, metrics: dict, keys) -> dict:
 
 
 def _fit_scaler(cal: dict) -> tuple[TemperatureScaler, bool]:
+    """Ajuste T sur le split fourni (validation dans le protocole final)."""
     if "logits" in cal:
         return TemperatureScaler().fit(cal["logits"], cal["labels"]), False
     return TemperatureScaler().fit(cal["mc_probs"], cal["labels"], from_probs=True), True
@@ -191,7 +192,7 @@ def main(argv=None):
     ap.add_argument("--method", required=True)
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--seed", type=int, required=True)
-    ap.add_argument("--cal", required=True, help="prédictions du split calibration (.npz)")
+    ap.add_argument("--cal", required=True, help="prédictions du split d'ajustement de T (validation dans le protocole final) (.npz)")
     ap.add_argument("--test", required=True, help="prédictions du split test (.npz)")
     ap.add_argument("--conformal-cal", help="independent conformal calibration archive; sample_ids required on all splits")
     ap.add_argument("--ood", help="prédictions sur un jeu hors distribution (.npz)")
