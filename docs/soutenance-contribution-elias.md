@@ -59,27 +59,48 @@ chaque prédiction au checkpoint et au manifeste exact. Les archives de
 calibration et de test restent distinctes et les identifiants permettent de
 contrôler leur séparation. »
 
-**État au 2 décembre 2026**
+**État au 6 décembre 2026**
 
-Le code vérifie ce protocole, mais le manifeste et les checkpoints partagés
-d'Aminata ne sont pas présents dans la branche data-baseline ni dans ce
-checkout. Les 12 archives et les figures officielles restent donc à générer
-après leur réception ; ne pas présenter les sorties du split antérieur comme
-résultats définitifs.
+Les fichiers originaux seed 42, son historique, ses métriques et les manifestes
+ont été reçus et contrôlés au niveau des fichiers selon l'actualisation de la
+PR #33 du 5 décembre. Les manifestes seed 42 et seeds 43/44 portent les mêmes
+indices ordonnés ; les empreintes LF/CRLF sont documentées. Un kit de travail
+séparé préserve les originaux et contient une copie dérivée du checkpoint 42,
+sans modification des tenseurs.
+
+La branche de cette contribution n'a toutefois exécuté son workflow MC/OOD
+qu'avec les seeds 43/44. Le kit seed 42 n'est pas encore consommé par ce
+workflow : les exports originaux appariés des trois seeds restent à produire
+et à valider avant de présenter cette campagne comme complète.
 
 ## Slide 3 — Résultats et limites
 
-**À remplacer après les expériences communes**
+**Résultats disponibles — campagne réentraînée de la PR #38**
 
-| Méthode | Accuracy test | NLL | ECE | MI moyenne | Temps d'inférence |
-|---|---:|---:|---:|---:|---:|
-| CNN déterministe | À calculer | À calculer | À calculer | Non estimée | À mesurer |
-| MC Dropout (30 passes) | À calculer | À calculer | À calculer | À calculer | À mesurer |
-| Deep Ensemble (si retenu) | À calculer | À calculer | À calculer | À calculer | À mesurer |
+Les chiffres ci-dessous proviennent de la campagne réentraînée décrite dans la
+PR #38 ; ils ne sont pas les exports obtenus à partir des checkpoints originaux
+OneDrive. Il faut conserver cette distinction dans le rapport et à l'oral.
 
-- Figure 1 : histogramme de MI correct / incorrect sur les prédictions test.
-- Figure 2 : exemples d'erreurs à forte et faible MI.
-- Ajouter moyenne, écart-type et différences appariées entre les trois seeds.
+| Méthode | Accuracy test | NLL | ECE | AUROC OOD |
+|---|---:|---:|---:|---:|
+| CNN déterministe | 91,59 ± 0,17 % | 0,239 | 0,0147 | 0,772 |
+| CNN déterministe + TS | 91,59 ± 0,17 % | 0,234 | 0,0067 | 0,778 |
+| MC Dropout (T=30) | 91,61 ± 0,19 % | 0,237 | 0,0084 | **0,901 (MI)** |
+| Deep Ensemble (M=3) | **92,20 %** | **0,217** | **0,0058** | 0,859 (MI) |
+
+- La MI MC Dropout est de 0,074 sur les erreurs contre 0,021 sur les bonnes
+  prédictions ; elle augmente avec la sévérité des perturbations.
+- Prédiction conforme, alpha = 0,1 : couverture de 0,893 à 0,897 et ensembles
+  APS de 1,12 à 1,14 classe.
+- Coût CPU : 0,19 ms/image (déterministe), 5,9 ms/image (MC Dropout ×30) et
+  0,61 ms/image (ensemble ×3).
+- Figure 1 : diagrammes de fiabilité et figures de synthèse de la PR #38.
+- Figure 2 : histogrammes de MI correct / incorrect et exemples incertains,
+  à utiliser seulement s'ils proviennent de la même campagne.
+
+**À ne pas confondre :** les résultats originaux à trois seeds de cette PR
+restent à produire tant que le kit seed 42 n'a pas été consommé par le workflow
+MC/OOD de la branche et que les sorties 42/43/44 n'ont pas été validées.
 
 **Notes orales**
 
