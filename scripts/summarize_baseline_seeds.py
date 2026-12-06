@@ -33,8 +33,8 @@ def _require_finite(data: dict, keys: tuple[str, ...], source: str) -> None:
             raise ValueError(f"{source}: {key} must be a finite number")
 
 
-def _manifest_fingerprint(results: Path, metrics: dict, seed: int) -> str | None:
-    """Hash semantic split contents, ignoring harmless JSON LF/CRLF differences."""
+def _manifest_fingerprint(results: Path, metrics: dict, seed: int, recorded_sha256: str) -> str | None:
+    """Bind the actual manifest to the training history, then hash its semantic contents."""
     reference = metrics.get("split_manifest")
     if not isinstance(reference, str) or not reference:
         return None
@@ -49,7 +49,13 @@ def _manifest_fingerprint(results: Path, metrics: dict, seed: int) -> str | None
     if manifest_path is None:
         return None
 
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw = manifest_path.read_bytes()
+    lf = raw.replace(b"\r\n", b"\n")
+    accepted_hashes = {hashlib.sha256(data).hexdigest() for data in
+                       (raw, lf, lf.replace(b"\n", b"\r\n"))}
+    if recorded_sha256.lower() not in accepted_hashes:
+        raise ValueError(f"seed {seed}: split manifest SHA-256 does not match training history")
+    manifest = json.loads(raw.decode("utf-8"))
     if manifest.get("dataset") != "fashion-mnist" or manifest.get("split_seed") != 42:
         raise ValueError(f"seed {seed}: split manifest dataset/seed mismatch")
     required = ("fractions", "split_sizes", "indices", "normalization",
@@ -117,7 +123,7 @@ def load_run(results: Path, seed: int) -> dict:
         "test_examples": metrics["n"],
         "split_seed": metrics["split_seed"],
         "split_manifest_sha256": manifest_hash,
-        "canonical_split_fingerprint": _manifest_fingerprint(results, metrics, seed),
+        "canonical_split_fingerprint": _manifest_fingerprint(results, metrics, seed, manifest_hash),
         "official_test_only": metrics["official_test_only"],
     }
 
@@ -143,7 +149,7 @@ def main() -> None:
     if len(fingerprints) == 1 and None not in fingerprints:
         pass
     elif len(fingerprints) == 1 and None in fingerprints and len(raw_hashes) == 1:
-        pass  # Identical raw SHA-256 is sufficient when manifest files are unavailable.
+        pass  # Metadata-only comparison: actual manifest files were unavailable.
     else:
         raise ValueError(
             "Runs do not prove use of the same split indices: provide each run's "
@@ -181,6 +187,8 @@ def main() -> None:
             str(row["seed"]): row["split_manifest_sha256"] for row in rows
         },
         "canonical_split_fingerprint": rows[0]["canonical_split_fingerprint"],
+        "split_verification": ("manifest_files_verified" if rows[0]["canonical_split_fingerprint"] is not None
+                               else "history_hashes_only_manifest_files_unavailable"),
         "training_seeds_evaluated": list(seeds),
         "training_protocol": {
             "epochs": 10,

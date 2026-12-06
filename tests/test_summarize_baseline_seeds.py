@@ -1,4 +1,5 @@
 """Regression tests for the final baseline seed summary and provenance checks."""
+import hashlib
 import json
 from pathlib import Path
 
@@ -13,7 +14,8 @@ def _write_run(
     *,
     history_seed=None,
     metric_seed=None,
-    split_hash="a" * 64,
+    split_hash=None,
+    newline="lf",
     test_n=10000,
     official_test_only=True,
     batch_size=128,
@@ -30,7 +32,7 @@ def _write_run(
             "weight_decay": 0.0001,
             "dropout_p": 0.25,
         },
-        "split_manifest_sha256": split_hash,
+        "split_manifest_sha256": None,
         "epochs": [{"epoch": i} for i in range(1, 11)],
         "best_validation_accuracy": 0.91,
         "training_seconds": 10.0,
@@ -51,7 +53,11 @@ def _write_run(
     }
     manifest_path = root / "splits" / f"seed{seed}.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    raw = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    if newline == "crlf":
+        raw = raw.replace(b"\n", b"\r\n")
+    manifest_path.write_bytes(raw)
+    history["split_manifest_sha256"] = split_hash if split_hash is not None else hashlib.sha256(raw).hexdigest()
     metrics = {
         "dataset": "fashion-mnist",
         "seed": seed if metric_seed is None else metric_seed,
@@ -102,14 +108,15 @@ def test_load_run_fails_when_original_seed_artifacts_are_missing(tmp_path):
 
 
 def test_main_accepts_same_indices_when_raw_manifest_hashes_differ(tmp_path, monkeypatch):
-    _write_run(tmp_path, 43, split_hash="a" * 64)
-    _write_run(tmp_path, 44, split_hash="b" * 64)
+    _write_run(tmp_path, 43, newline="lf")
+    _write_run(tmp_path, 44, newline="crlf")
     monkeypatch.setattr("sys.argv", ["summarize_baseline_seeds", "--results-dir", str(tmp_path)])
     main()
     report = json.loads(
         (tmp_path / "final_comparison" / "summary_seeds_43_44.json").read_text()
     )
     assert report["canonical_split_fingerprint"]
+    assert report["split_verification"] == "manifest_files_verified"
 
 
 def test_main_rejects_different_split_indices(tmp_path, monkeypatch):
@@ -133,3 +140,17 @@ def test_main_writes_explicit_two_seed_summary(tmp_path, monkeypatch):
     _write_run(tmp_path, 44)
     monkeypatch.setattr("sys.argv", ["summarize_baseline_seeds", "--results-dir", str(tmp_path)])
     main()
+
+
+
+def test_load_run_rejects_manifest_not_matching_recorded_hash(tmp_path):
+    _write_run(tmp_path, 43, split_hash="a" * 64)
+    with pytest.raises(ValueError, match="does not match training history"):
+        load_run(tmp_path, 43)
+
+
+def test_load_run_accepts_line_ending_equivalent_manifest(tmp_path):
+    _write_run(tmp_path, 43, newline="lf")
+    path = tmp_path / "splits" / "seed43.json"
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert load_run(tmp_path, 43)["canonical_split_fingerprint"]
