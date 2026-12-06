@@ -13,7 +13,7 @@ CNN classique vs MC Dropout ; Deep Ensembles optionnels. Fashion-MNIST retenu ; 
 PR regroupées vers `dev`, puis vers `main` après revue et tests. Conserver les branches permanentes, utiliser des merge commits, synchroniser depuis dev avant chaque PR. Référencer les Issues dans les commits.
 
 ## Livrables
-ZIP avec code reproductible et rapport PDF de 12 pages maximum, annexes comprises : 6 décembre 2026, 19 h (Paris). Soutenance : 7 décembre.
+ZIP avec code reproductible, rapport PDF principal (8 à 12 pages) et annexes complémentaires : 6 décembre 2026, 19 h (Paris). Soutenance : 7 décembre.
 
 Voir README_AMINATA.md pour l'entraînement baseline et les documents scientifiques ci-dessous.
 
@@ -72,4 +72,4 @@ Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les 
 
 ## Contribution probabiliste d'Elias
 
-MC Dropout T=30, information mutuelle et Deep Ensembles ; [formulation](docs/formulation-probabiliste.md), [veille](docs/etat-art-bayesian-cnn.md), [suivi des missions](docs/suivi-missions.md), [recette MC/OOD](docs/recette-mc-ood-elias.md), [support oral](docs/soutenance-contribution-elias.md). Utiliser l'environnement commun et le manifeste officiel (seed 42, 48k/6k/6k, test 10k) ; consulter les commandes actualisées de la recette. Les trois poids originaux sont disponibles dans le kit OneDrive, mais le workflow historique GitHub ne contient que les seeds 43/44. Le workflow `elias-mc-ood-retrained.yml` est une campagne réentraînée distincte. Ne pas mélanger ses chiffres avec ceux des originaux. Les résultats d'évaluation d'Omar sont documentés dans la PR #38.
+MC Dropout T=30, information mutuelle et Deep Ensembles ; [formulation](docs/formulation-probabiliste.md), [veille](docs/etat-art-bayesian-cnn.md), [suivi des missions](docs/suivi-missions.md), [recette MC/OOD](docs/recette-mc-ood-elias.md), [support oral](docs/soutenance-contribution-elias.md). Utiliser l'environnement commun et le manifeste officiel (seed 42, 48k/6k/6k, test 10k) ; consulter les commandes actualisées de la recette. Les trois poids originaux sont disponibles dans le kit OneDrive, mais le workflow historique GitHub ne contient que les seeds 43/44. Le workflow `elias-mc-ood-retrained.yml` est une campagne réentraînée distincte. Ne pas mélanger ses chiffres avec ceux des originaux. Les résultats définitifs d'Omar sur les trois checkpoints originaux sont publiés dans la [PR #38](https://github.com/GemimaOndele/Probabilistic-ML-and-Uncertainty-Quantification-Project./pull/38) (`results/final/evaluation-originaux/`). Les résultats réentraînés constituent un contrôle de reproductibilité distinct ; les workflows historiques d'Elias ne sont pas la source des résultats du rapport final.
