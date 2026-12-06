@@ -213,7 +213,7 @@ def main():
     mnist = datasets.MNIST(root=str(a.root), train=False, download=True, transform=None)
     rows = [run_seed(a,s,manifest_sha,fashion,mnist) for s in a.seeds]
     campaign_status = (
-      "pending_seed42_provenance_confirmation"
+      "pending_originals_campaign_execution"
       if a.campaign == "originals-onedrive"
       else "retrained_campaign_not_originals"
     )
