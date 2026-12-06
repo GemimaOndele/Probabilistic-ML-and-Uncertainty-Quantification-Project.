@@ -2,9 +2,7 @@
 
 MSc2 IA — ECE Paris 2026–2027. Sujet 5 : classification d'images avec quantification de l'incertitude épistémique.
 
-CNN classique vs MC Dropout ; Deep Ensembles optionnels. Dataset retenu :
-Fashion-MNIST, avec split stratifié 80/10/10 et test officiel séparé.
-Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
+CNN classique vs MC Dropout ; Deep Ensembles optionnels. Fashion-MNIST retenu ; split officiel 80/10/10 et test indépendant. Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
 
 ## Équipe
 - Gémima : `feature/project-integration`
@@ -15,64 +13,63 @@ Mesures : Accuracy, NLL, Brier, ECE, calibration, OOD et coût de calcul.
 PR regroupées vers `dev`, puis vers `main` après revue et tests. Conserver les branches permanentes, utiliser des merge commits, synchroniser depuis dev avant chaque PR. Référencer les Issues dans les commits.
 
 ## Livrables
-ZIP avec code reproductible et rapport PDF 8–12 pages hors annexes : 5 décembre 2026. Soutenance : 7 décembre.
+ZIP avec code reproductible et rapport PDF de 12 pages maximum, annexes comprises : 6 décembre 2026, 19 h (Paris). Soutenance : 7 décembre.
 
-## Branche `feature/probabilistic-models` (Elias)
+Voir README_AMINATA.md pour l'entraînement baseline et les documents scientifiques ci-dessous.
 
-Implémentation MC Dropout, quantification de l'incertitude épistémique, visualisation et Deep Ensembles (missions #12 à #17). Le suivi des tickets et la conformité au PDF sont dans [`docs/suivi-missions.md`](docs/suivi-missions.md), le détail des résultats et les commandes de reproduction dans [`docs/compte-rendu-branche.md`](docs/compte-rendu-branche.md), la formulation probabiliste dans [`docs/formulation-probabiliste.md`](docs/formulation-probabiliste.md) et la veille dans [`docs/etat-art-bayesian-cnn.md`](docs/etat-art-bayesian-cnn.md).
 
-Le support de prise de parole d'Elias (trois slides, notes orales et tableau de
-résultats à compléter après les expériences officielles) est dans
-[`docs/soutenance-contribution-elias.md`](docs/soutenance-contribution-elias.md).
-
-Démarrage rapide (CPU). Pour les expériences officielles, utiliser le
-manifeste stratifié fourni par Aminata ; ne pas régénérer les indices.
-Remplacer le chemin ci-dessous par celui du fichier transmis :
-
-```powershell
-python -m pip install torch==2.15.0+cpu torchvision==0.29.2+cpu --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements-probabilistic-models.txt
-python scripts/download_datasets.py
-$indices = "data/splits/fashion-mnist-split-seed42.json"
-$checkpointTemplate = "results/checkpoints/baseline_{dataset}_seed{seed}.pt"
-# Copier les checkpoints d'Aminata dans le dossier ciblé, ou ajuster ce modèle de chemin.
-python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpointTemplate --mc-passes 30
-python scripts/run_mc_dropout.py --indices $indices --checkpoint results/checkpoints/baseline_fashion-mnist_seed42.pt --num-samples 30 --output results/mc_dropout_fashion-mnist_seed42_test_official.json --probs results/probs_mc_fashion-mnist_seed42_test_official.npz
-python scripts/run_ensembles.py --indices $indices --checkpoints results/checkpoints/baseline_fashion-mnist_seed42.pt results/checkpoints/baseline_fashion-mnist_seed43.pt results/checkpoints/baseline_fashion-mnist_seed44.pt --mc-samples 10 --output results/deep_ensembles_fashion-mnist_official.json --probs results/probs_ensemble_fashion-mnist_test_official.npz --member-probs results/probs_ensemble_members_fashion-mnist_test_official.npz --mc-summary results/mc_dropout_fashion-mnist_seed42_test_official.json
-python scripts/visualiser_incertitude.py --probs results/probs_mc_fashion-mnist_seed42_test_official.npz --figure results/figures/exemples_incertitude_official.png --histogram results/figures/histogramme_mi_official.png --report results/visualisation_incertitude_fashion-mnist_official.json
-python -m pytest tests -q
+## Installation et vérification
+Python 3.11 (CI de référence), CPU. Depuis la racine :
+```bash
+python -m venv .venv
+source .venv/bin/activate
+# Windows PowerShell : .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install --no-deps -e .
+python -m pip check
+python -m pytest
+python scripts/check_environment.py
+python -m pip freeze > results/environment.txt
 ```
+Les dépendances directes sont figées ; environment.txt enregistre la résolution transitive de la machine. Le fichier requirements.txt ne constitue pas un verrou multi-plateforme complet. GPU : environnement séparé à valider et documenter avant comparaison.
 
-Les checkpoints existants d'Aminata peuvent remplacer l'étape d'entraînement.
-Les scripts d'inférence vérifient le dataset, les tailles de split, la seed et,
-si elle est présente dans le checkpoint, l'empreinte SHA-256 du manifeste.
-Sans `--indices`, tout nouveau split généré est exploratoire et ne correspond
-pas au protocole stratifié officiel.
+Documents : [cadrage](docs/cadrage.md), [architecture](docs/architecture.md), [interfaces](docs/contrat-technique.md), [protocole](docs/protocole-experimental.md), [contrôle GitHub](docs/validation-github.md).
 
-Le pipeline accepte maintenant les métadonnées de checkpoint de la branche
-Aminata (`dataset_metadata.split_sizes` et
-`dataset_metadata.split_manifest_sha256`) et charge les poids de `SimpleCNN`
-en mode strict. Utiliser le manifeste
-`results/splits/aminata_fashion-mnist_80-10-10_seed42.json` et le modèle
-`results/checkpoints/baseline_aminata_fashion-mnist_seed{seed}.pt`.
-Le chargement du checkpoint seed 42 réel reste à vérifier dès réception de
-l'artefact : il n'est pas inclus dans le dépôt ni dans l'archive OneDrive.
+La commande de smoke test valide l'environnement et des probabilités synthétiques ; les entraînements et résultats scientifiques sont documentés séparément. Dataset configuré : Fashion-MNIST ; la sélection logicielle ne valide pas les artefacts scientifiques.
+Pour les expériences futures, fixer aussi NumPy, PyTorch, CUDA et les workers de chargement ; consigner les limites de déterminisme matériel et les versions. PYTHONHASHSEED doit être défini avant le lancement si le code dépend du hash Python.
 
-Archives calibration/test par seed (identifiants stables, labels, ordre des
-classes, métadonnées et chronométrage homogène, consommables par #33/#35) :
 
-```powershell
-$indices = "data/splits/fashion-mnist-split-seed42.json"
-$checkpointTemplate = "results/checkpoints/baseline_{dataset}_seed{seed}.pt"
-python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpointTemplate --mc-passes 30
-# Reprise sans écrasement après une interruption :
-python scripts/export_predictions.py --indices $indices --checkpoint-template $checkpointTemplate --resume --mc-passes 30
+## Préparer les expériences
+```bash
+python -m experiment.cli validate
+python -m experiment.cli plan
 ```
+Le dataset est désormais configuré sur Fashion-MNIST. La commande `plan` ne lance pas d'entraînement. Après contrôle des artefacts et du commit de configuration, `python -m experiment.cli record --output results/run-001/manifest.json` prépare un manifeste de provenance sans inventer de résultats.
+Voir [intégration et livraison](docs/integration-et-livraison.md) pour le raccordement des modules, les limites actuelles et la préparation du ZIP.
 
-Le manifeste produit est `results/predictions/fashion-mnist-run/manifest.json`.
-Le choix du dataset et du découpage est fait ; les fichiers officiels d'Aminata
-restent à recevoir. Les anciens chiffres Fashion-MNIST ci-dessus sont
-exploratoires et ne sont pas recalculés sans ces fichiers.
-Voir [`docs/recette-archives-et-chronometrage.md`](docs/recette-archives-et-chronometrage.md)
-pour le format, les commandes de vérification et les conflits d'intégration.
+## Contrôler les exports entre modules
+```bash
+python -m experiment.artifacts normalize results/legacy.npz results/canonical.npz
+python -m experiment.artifacts check-pair results/calibration.npz results/test.npz
+```
+La première commande relie les clés `probs_mc` et `mc_probs` sans modifier les valeurs. La seconde exige des identifiants réels et disjoints ; elle ne valide pas à elle seule le dataset, l'ordre des classes ou le checkpoint. Voir la [revue d'intégration du 28 novembre](docs/revue-integration-2026-11-28.md) pour les points à résoudre avec les PR #34 et #35.
 
+## Évaluation, test combiné et livraison
+Les commandes réelles d'évaluation des archives, le contrôle automatique des trois branches et la constitution du ZIP sont décrits dans [Exécution et vérification](docs/execution-et-verification.md). Le test combiné utilise des révisions scientifiques explicites sans fusionner les branches. La CI publie ses preuves et les versions résolues.
+Une [contribution au rapport](docs/rapport-contribution-integration.md) décrit la partie intégration ; le rapport scientifique final reste collectif.
+
+## Démonstration et soutenance
+Une [interface HTML locale](docs/demo-synthetique.html) illustre la lecture des prédictions et incertitudes sur des données explicitement synthétiques. Voir le [mode d'emploi](docs/demo-mode-emploi.md) pour ouvrir l'exemple ou charger des archives réelles et leurs images. La [préparation de ma contribution à la soutenance](docs/soutenance-contribution-gemima.md) contient le script oral, le déroulé de démonstration et une répartition de parole proposée à confirmer en équipe.
+
+## Rapport et recette finale
+[Rapport collectif](docs/rapport-technique-collectif.md) · [Schéma d'architecture](docs/figures/architecture-fonctionnelle.svg) · [Recette finale](docs/recette-finale.md).
+
+## Évaluation multi-seed appariée
+```bash
+python -m experiment.batch --manifest results/manifest-runs.json --output results/evaluation-finale
+```
+Le manifeste contient `schema_version: 1` et une liste `runs` d'objets avec les chemins `calibration`, `test`, `metadata` relatifs au manifeste. Fournir exactement une paire déterministe/MC pour chaque seed configurée. La commande refuse un dataset non validé, les checkpoints appariés différents, les différences d'identifiants/labels/ordre des classes et les nombres de passes incorrects. Elle produit les exports individuels et `summary.json` (moyennes, écarts-types échantillonnaux et différences appariées). Elle ne lance pas l'entraînement. Les fichiers sources doivent rester inchangés durant l'évaluation.
+
+## Contribution probabiliste d'Elias
+
+MC Dropout T=30, information mutuelle et Deep Ensembles ; [formulation](docs/formulation-probabiliste.md), [veille](docs/etat-art-bayesian-cnn.md), [suivi des missions](docs/suivi-missions.md), [recette MC/OOD](docs/recette-mc-ood-elias.md), [support oral](docs/soutenance-contribution-elias.md). Utiliser l'environnement commun et le manifeste officiel (seed 42, 48k/6k/6k, test 10k) ; consulter les commandes actualisées de la recette. Les trois poids originaux sont disponibles dans le kit OneDrive, mais le workflow historique GitHub ne contient que les seeds 43/44. Le workflow `elias-mc-ood-retrained.yml` est une campagne réentraînée distincte. Ne pas mélanger ses chiffres avec ceux des originaux. Les résultats d'évaluation d'Omar sont documentés dans la PR #38.
